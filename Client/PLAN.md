@@ -12,9 +12,14 @@ fresh profile with their old data directory retained as a backup; do not silentl
 erase installed databases. The existing AttendancePage formatting is retained
 in the feature file and included in the authorized source release.
 
-Resolve the isolated live-test Auth lock by applying schema DDL before the fixture
-transaction; every synthetic business fixture must still roll back. Render
-deployment access is being requested while packaging work continues.
+Completed: source is committed/tagged, signed Windows and Arch packages are
+verified and 0.1.10 is public/latest. The deployed API reports schema 12;
+production Administrator sign-in and rollback-only fresh-device enrollment
+pass. The configured updater returns the verified release manifest. The isolated
+staff-rejoin test passes after applying schema DDL before the rollback-only
+fixture transaction. Existing release tags and the protected reset backup are
+preserved. Physical Windows installation and NFC/printer interaction remain
+separate acceptance checks.
 
 ## First-sign-in retained profile repair — 2026-10-09
 

@@ -1,6 +1,6 @@
 # Status — 2026-10-11
 
-## Current update: version 0.1.10 release in progress
+## Current update: version 0.1.10 published
 
 Staff can now be permanently deleted with payroll and attendance history
 retained; a deleted staff member's NIC can be reused, with duplicate messages
@@ -40,13 +40,38 @@ the test transaction, and every synthetic fixture still rolls back. Current
 Production's SQL uniqueness/reuse behavior was separately verified using
 synthetic rows that rolled back.
 
-The user explicitly requests publication. App/Cargo/Tauri/Arch versions are
-0.1.10 and the Windows workflow builds a draft signed release for verification.
-Render deployment access is pending; production sync requires the matching
-schema-12 API. Previously revoked computers need the documented fresh local
-profile, retaining their old data directory as a backup, in
-[production reset](docs/PRODUCTION_RESET.md). Existing published 0.1.9 installers
-are preserved.
+[Release 0.1.10](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.10)
+is public and selected as the latest updater release. Source tag:
+`9e8ab127808f489075714109e80d477862c3c050`; Windows workflow `38111357433`
+passes 214 native tests, 22 packaged Auth tests, all 86 server unit tests,
+native HTTPS, native/server contracts and UI checks. Render's public API now
+reports protocol 2 and business schema 12. Retained production Administrator
+password sign-in passes. A rollback-only fresh-device enrollment probe passes
+and leaves the gym's business records, operations, changes and sequence at zero.
+
+The Windows installer is
+`Client/dist-windows/v0.1.10/ArmStrong.Fitness_0.1.10_x64-setup.exe`,
+224,897,672 bytes, SHA-256
+`14c8107c225b1724b3425e462e1419961a4f7da9598e88466a3f4542b13e36a6`.
+Updater signature/trusted comment, x64/static runtime, NSIS eight-file allowlist,
+embedded WebView2, schema-12 payload and smoke/demo exclusion checks pass.
+The Arch Linux package is
+`Client/dist-linux/v0.1.10/armstrong-fitness-0.1.10-1-x86_64.pkg.tar.zst`,
+9,291,781 bytes, SHA-256
+`c24f667d01003761bf13a60d6c1e8cd4a2b85367999a58326d4aab49e74d95ff`.
+Archive integrity/allowlist, version, exact stripped native payload,
+launcher/icon/README and build-host runtime dependencies pass. Both packages,
+checksums, verification reports and reset instructions are attached.
+
+The configured public updater returns the exact verified 0.1.10 manifest.
+Full anonymous Windows and Linux downloads match their exact local sizes and
+SHA-256 values, and the public signature verifies with the existing updater key.
+Public checksums, reset instructions and GitHub asset digests also match.
+Previously revoked computers need the documented fresh local profile, retaining
+their old data directory as a backup, in
+[production reset](docs/PRODUCTION_RESET.md). Existing releases remain preserved.
+Physical Windows installation and NFC reader/printer operation remain separate
+acceptance checks; this update does not claim they were performed.
 
 ## Current update: version 0.1.9 published
 

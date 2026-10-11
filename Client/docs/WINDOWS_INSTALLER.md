@@ -8,12 +8,15 @@ local changes for real synchronization after reconnect.
 
 ## Current packaging milestone
 
-Signed Windows version [0.1.9](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.9)
-is published for the application updater. It adds five-second automatic sync and
-dashboard refresh, compact member payment actions, smaller invoice checkboxes
-and shorter interface text. It includes configurable admission
-fees, automatic registration invoices, member dues/Receive payment shortcuts and
-Pay salary. Production migration 9 is applied and API health reports schema 11.
+Signed Windows version [0.1.10](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.10)
+is published for the application updater. It adds permanent staff deletion with
+NIC/card reuse, staff dashboard attendance, matching payment shortcuts, stable
+Online/Offline status and successful NFC save animation/sound. Member
+deactivate/archive actions are removed. Production migration 10 is applied and
+the deployed API reports schema 12. The owner-approved production data reset is
+complete; previously enrolled computers must follow the
+[one-time fresh-profile instructions](PRODUCTION_RESET.md), keeping their old
+data folder as a backup. New computers can install and sign in normally.
 The Windows CI build and installer signature/payload checks pass. The public
 updater feed matches the verified manifest. SHA256SUMS and VERIFICATION.json are
 attached to the release. Physical Windows installation and hardware interaction
@@ -53,8 +56,9 @@ The `Windows installer` Actions workflow uses a Windows runner, Node 24, Rust
 1.98.0, the locked frontend/Rust dependencies and Tauri CLI 2.12.1. It runs native
 business/authorization and interface checks. Pull requests and manual runs upload
 the setup executable as `ArmStrong-Fitness-Windows-x64` for seven days. Pushing
-a `v*` tag builds and publishes the signed updater installer and `latest.json`
-to GitHub Releases using the configured signing secret. The workflow requests
+a `v*` tag builds and uploads the signed updater installer and `latest.json`
+to a draft GitHub Release using the configured signing secret. Verify the
+installer and manifest before publishing it as latest. The workflow requests
 repository contents write permission for publishing and uses pinned action
 commits. It does not deploy the API. Windows installation/runtime acceptance
 remains required after the build.
@@ -73,7 +77,7 @@ Run these from `Client/`. The setup executable is written to
 are already configured for the selected Render/Supabase endpoints. Ordinary
 `desktop:run` is still the explicit local development/test workflow.
 
-The current local source has also produced
+An earlier source release also produced
 `Client/dist-windows/v0.1.6/ArmStrong-Fitness_0.1.6_x64-setup.exe`, built on
 2026-10-09 (224,952,155 bytes / 214.53 MiB), with its updater `.sig`,
 `SHA256SUMS`, `BUILD-INFO.txt` and `VERIFICATION.json`. Its SHA-256 is
@@ -119,10 +123,11 @@ on Windows.
 `armstrong@gmail.com` is now registered as Administrator **ArmStrong** for
 **ArmStrong Fitness**. The new private SQL function for account-authorized
 computer enrollment is applied to production and the existing test project.
-Deploy the updated API with `AUTOMATIC_DEVICE_ENROLLMENT=true`; ordinary computer
+The schema-12 API is deployed with account-based enrollment; ordinary computer
 login then prepares its OS credential automatically and verifies the existing
 Administrator/gym. See [server setup](../../server/docs/AUTOMATIC_COMPUTERS.md).
-The first active computer can edit; later computers receive read-only access.
+Every active Administrator can edit from any valid enrolled computer. Older
+read-only sessions receive current permissions after online sign-in.
 No device was fabricated by the SQL registration.
 
 Verified online sign-in stores a separate seven-day OS-vault authorization grant.
@@ -130,15 +135,15 @@ Continue offline can unlock existing data after restart; signing out removes tha
 grant. No password/bearer/refresh token is saved to SQLite or that grant. The open
 app rotates refresh tokens in native memory and re-verifies identity/enrollment
 before renewing. Offline restart still needs online sign-in to start server sync.
-Native gym scheduling retries every 30 seconds and on reconnect, respecting
+Native gym scheduling checks every five seconds and on reconnect, respecting
 durable backoff and server receipts. Logout cancels queued work and a durable
 session nonce prevents late replies from committing after logout.
 
 Protocol 2 covers attendance, finance, inventory, expenses, memberships, profile
 and audit as atomic business transactions. The workflow verifies real native
 envelopes against the server contract before installer creation. The isolated
-Supabase Auth/PostgreSQL suite passes, and production migrations 1–4 are applied.
-Deploy the updated source before native live acceptance. Pending/conflicting
+Supabase Auth/PostgreSQL suite passes, and production migrations 1–10 are applied.
+The matching schema-12 source is deployed. Pending/conflicting
 transactions are retained. Same-computer online backup recovery is implemented;
 live recovery acceptance, general conflict review and large/legacy bootstrap
 remain open. See [restore recovery](RESTORE_RECOVERY.md).
@@ -150,12 +155,12 @@ checks the latest GitHub Release; updates are signature-verified, and staff
 choose when to install and restart. The updater replaces application files only;
 gym records remain in the separate app-data SQLite database.
 
-The missing public release previously caused `Could not fetch a valid release
-JSON from the remote`. On 2026-10-09, public version 0.1.6 was published with the
-matching signed installer, `.sig`, `latest.json`, `SHA256SUMS` and verification
-records. The configured endpoint returns HTTP 200 and valid version-0.1.6 JSON.
+The configured endpoint returns HTTP 200 and the verified version-0.1.10 JSON,
+with the matching signed installer, `.sig`, `SHA256SUMS` and verification report.
 Updater-enabled older installations can open **Settings → Application
-updates → Check for updates → Install 0.1.6 and restart**. The feed embeds the
+updates → Check for updates → Install 0.1.10 and restart**. Previously enrolled
+computers also need the one-time production reset steps above; the updater alone
+preserves their old local database. The feed embeds the
 signature for that exact installer and uses the existing application public key.
 Later updates need a higher version and a newly built, signed package.
 See [Tauri's static update manifest](https://v2.tauri.app/plugin/updater/#static-json-file).
@@ -179,7 +184,7 @@ This persistent backup survives clearing `/tmp`; do not commit or share the
 private key. Keep this key for future releases. It has no password, so
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` can remain unset.
 
-For future releases (the signing secret is already configured and `v0.1.6` is
+For future releases (the signing secret is already configured and `v0.1.10` is
 already published):
 
 1. Open [repository Actions secrets](https://github.com/InshafRazmi/ArmStrong-Fitness/settings/secrets/actions)
@@ -190,13 +195,15 @@ already published):
 2. Commit and push the prepared source changes. Before each release, select an
    unused semantic version and keep `Client/package.json`,
    `Client/src-tauri/Cargo.toml` and `Client/src-tauri/tauri.conf.json` consistent;
-   refresh their lock files. The current version is `0.1.6`.
+   refresh their lock files. The current version is `0.1.10`.
 3. Push the matching unused `v<version>` tag after committing the source. Keep
    existing release tags unchanged. The Windows workflow also accepts an
    existing `release_tag` for rebuilding with a corrected workflow; its tests
    still come from that selected source tag.
-4. Wait for **Actions → Windows installer** to pass. Download the setup `.exe`
-   from the resulting [GitHub Release](https://github.com/InshafRazmi/ArmStrong-Fitness/releases)
+4. Wait for **Actions → Windows installer** to pass. Verify the setup `.exe`,
+   updater signature and manifest from the draft release, then publish it as
+   latest. Download the public setup from
+   [GitHub Releases](https://github.com/InshafRazmi/ArmStrong-Fitness/releases)
    and install it once on each Windows computer. Future releases with higher
    versions can be installed from **Settings → Application updates**.
 
