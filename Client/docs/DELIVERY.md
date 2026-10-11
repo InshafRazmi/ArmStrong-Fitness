@@ -1,12 +1,13 @@
 # Desktop delivery
 
-Version [0.1.10](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.10)
+Version [0.1.11](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.11)
 is published as the latest Windows updater release, with an Arch Linux x86_64
-package. It adds permanent staff deletion with NIC/card reuse, staff dashboard
-attendance, matching payment shortcuts, stable Online/Offline status and NFC
-success animation/sound. Member deactivate/archive actions are removed.
+package. Valid Administrator sign-in automatically approves ordinary computers.
+Profiles revoked by the approved production reset are recovered during online
+sign-in: native code preserves a validated durable backup, enrolls a fresh
+identity and replaces the old local profile atomically.
 
-Server migrations 1–10 are applied to production. The deployed protocol-2 API
+Server migrations 1–11 are applied to production. The deployed protocol-2 API
 reports `businessSchemaVersion: 12`; native SQLite uses schema 12. Upgrade all
 computers sharing the gym before creating new staff records. Current staff still
 cannot share a NIC or NFC card; permanent deletion releases those identifiers
@@ -20,13 +21,14 @@ gym registration remain. A protected pre-reset backup is retained privately;
 the other gyms were left unchanged. The six old computer registrations were
 revoked so their local test history cannot upload into the clean production gym.
 
-Previously enrolled computers must follow the
-[one-time fresh-profile instructions](PRODUCTION_RESET.md). Close the app and
-rename its data directory to a unique backup folder, then open version 0.1.10 and
-sign in online. Keep the old folder. Configure the gym profile, admission fee
-and membership plans before recording production activity. New computers can
-install and sign in normally. Application updates preserve local databases;
-installing an update alone does not perform this reset.
+Install version 0.1.11 and sign in online with the retained Administrator account.
+For a reset-marked profile, the app retains the old database in a validated backup
+and reports its path after recovery. Keep that backup. See
+[production reset recovery](PRODUCTION_RESET.md). Configure the gym profile,
+admission fee and membership plans before recording production activity. New
+computers can install and sign in normally. Installing an update alone does not
+reset local data; recovery requires verified interactive sign-in and the existing
+computer's possession proof.
 
 ## Install the release
 
@@ -36,19 +38,19 @@ needed on the destination computer. The signed updater is available in
 Settings → Application updates. Its signature is checked with the existing app
 public key; no Authenticode publisher certificate is configured.
 
-Windows files are also retained locally under `Client/dist-windows/v0.1.10/`,
+Windows files are also retained locally under `Client/dist-windows/v0.1.11/`,
 with `SHA256SUMS`, `latest.json`, the updater signature and `VERIFICATION.json`.
 See [Windows installation and builds](WINDOWS_INSTALLER.md).
 
 The Linux package is
-`Client/dist-linux/v0.1.10/armstrong-fitness-0.1.10-1-x86_64.pkg.tar.zst`.
+`Client/dist-linux/v0.1.11/armstrong-fitness-0.1.11-1-x86_64.pkg.tar.zst`.
 The release includes `SHA256SUMS-LINUX`, `VERIFICATION-LINUX.json` and
 `BUILD-INFO-LINUX.json`. Update Arch fully before installing:
 
 ```sh
 sha256sum -c SHA256SUMS-LINUX
 sudo pacman -Syu
-sudo pacman -U ./armstrong-fitness-0.1.10-1-x86_64.pkg.tar.zst
+sudo pacman -U ./armstrong-fitness-0.1.11-1-x86_64.pkg.tar.zst
 armstrong-fitness
 ```
 
@@ -59,8 +61,8 @@ read and write from any valid enrolled computer.
 
 ## Source and deployment
 
-The immutable release tag `v0.1.10` selects source commit
-`9e8ab127808f489075714109e80d477862c3c050`. The Windows workflow builds a draft
+The immutable release tag `v0.1.11` selects source commit
+`8fa8f1c34dd14351c167f5bd466112e916d9d6a7`. The Windows workflow builds a draft
 release from that tag; publication follows installer/signature checks. Existing
 release tags and packages remain unchanged.
 
@@ -74,13 +76,17 @@ AUTOMATIC_DEVICE_ENROLLMENT=true
 ```
 
 Run owner migrations only in a controlled administrative session. The
-checksummed runner verifies migrations 1–10; startup checks verify runtime
-permissions, history guards and current-staff NIC uniqueness. Keep owner
-credentials outside the runtime service.
+checksummed runner verifies migrations 1–11; updated startup checks verify runtime
+permissions, private reset markers, history guards and current-staff NIC
+uniqueness. Keep owner credentials outside the runtime service.
 
 `server/armstrong-render-source.zip` is the allowlisted API source snapshot,
-including migration 10 and vendored types, with an adjacent SHA-256 file. It
+including migration 11 and vendored types, with an adjacent SHA-256 file. It
 excludes private environment files, credentials, certificates and databases.
+The updated API source is published but has not been deployed through this
+session's unconnected Render account. The existing deployed API forwards the
+SQL recovery directive in HTTP 200; version 0.1.11 supports that response and the
+updated API's HTTP 403 envelope. Recovery therefore supports the existing API.
 Use GitHub's release tag for the complete application source. See
 [automatic computer setup](../../server/docs/AUTOMATIC_COMPUTERS.md),
 [business synchronization](../../server/docs/BUSINESS_SYNC.md) and
@@ -90,9 +96,13 @@ Use GitHub's release tag for the complete application source. See
 
 Native business/authorization, packaged Auth, server protocol and interface
 checks pass on the Windows runner. Local Rust/Clippy, frontend builds, real
-isolated Auth/Postgres staff rejoin and Linux desktop process restart also pass.
-Production Administrator password sign-in passes, and a rollback-only probe
-confirms fresh computer enrollment without leaving fixture records.
+isolated Auth/Postgres Administrator enrollment and Linux desktop process restart
+also pass. Production owner and restricted runtime SQL checks return the reset
+directive for the approved Administrator and existing OS-vault possession proof.
+Production Administrator password/API acceptance was not retested with an
+approved account in this turn; sign-in on the affected computer remains an
+acceptance step. The configured diagnostic account is outside the gym staff
+registry and is correctly refused by the live API.
 
 Installer archive/allowlist, x64/static runtime, embedded WebView2, updater
 signatures, package payloads and SHA-256 checks pass. The configured public

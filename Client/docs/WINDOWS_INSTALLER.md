@@ -8,19 +8,21 @@ local changes for real synchronization after reconnect.
 
 ## Current packaging milestone
 
-Signed Windows version [0.1.10](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.10)
-is published for the application updater. It adds permanent staff deletion with
-NIC/card reuse, staff dashboard attendance, matching payment shortcuts, stable
-Online/Offline status and successful NFC save animation/sound. Member
-deactivate/archive actions are removed. Production migration 10 is applied and
+Signed Windows version [0.1.11](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.11)
+is published for the application updater. Valid Administrator sign-in approves
+ordinary computers automatically. Production migration 11 is applied and
 the deployed API reports schema 12. The owner-approved production data reset is
-complete; previously enrolled computers must follow the
-[one-time fresh-profile instructions](PRODUCTION_RESET.md), keeping their old
-data folder as a backup. New computers can install and sign in normally.
+complete; reset-marked profiles are recovered during verified online sign-in,
+with a durable validated backup before atomic replacement. See
+[production reset recovery](PRODUCTION_RESET.md). The old OS credential is
+retained, and session renewal cannot replace local data. New computers can
+install and sign in normally. Both the deployed API's HTTP-200 directive and the
+updated API's HTTP-403 envelope are supported.
 The Windows CI build and installer signature/payload checks pass. The public
 updater feed matches the verified manifest. SHA256SUMS and VERIFICATION.json are
 attached to the release. Physical Windows installation and hardware interaction
-remain separate acceptance; older packages described below are historical builds.
+remain separate acceptance, along with Administrator sign-in on the affected
+computer; older packages described below are historical builds.
 
 `npm run desktop:windows:check` validates the three public connection fields in
 `desktop-auth.production.json`. It refuses SQL credentials, secret/service keys,

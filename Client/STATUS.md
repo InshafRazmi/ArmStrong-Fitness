@@ -1,6 +1,6 @@
 # Status — 2026-10-11
 
-## Current update: Administrator sign-in fix; 0.1.11 delivery in progress
+## Current update: version 0.1.11 published
 
 Valid Administrator sign-in approves ordinary computers with correct device
 proof. The six profiles revoked by the approved production reset remain revoked
@@ -13,21 +13,61 @@ replace local data. Both deployed HTTP-200 and updated HTTP-403 directives are
 supported, so Render source rollout can follow independently.
 
 Real isolated Auth/Postgres and rollback-only SQL authorization checks pass;
-87 backend tests pass with one existing skip. The full packaged native suite
-passes 226 tests with three existing ignored probes; all 18 final native Auth
+87 backend tests pass on Linux with one existing skip. Linux verification includes
+226 packaged native tests with three existing ignored probes; all 18 final native Auth
 checks, including interactive reset requirements on renewal, and strict Clippy
 pass. Frontend/UI checks pass. Production migration 11 and six private markers
 are committed atomically; every existing gym/business table fingerprint remained
 unchanged. Production SQL authorization regressions roll back all fixtures.
 The owner and restricted production runtime return the reset directive for the
 approved Administrator with existing OS-vault possession proof.
+Migration 11's runtime checksum matches
+`054f71e19782ae91b4d31666433081d84cd323f3572a00fd881353f1e48ada43`;
+all six reset registrations remain inactive, and marker privacy/function grants
+pass verification. The protected production reset backup remains unchanged.
 
 The configured password diagnostic uses an unregistered account, whose live API
 enrollment is correctly refused. This turn does not claim production Administrator
-password/API acceptance with that account. Windows CI, package verification and
-publication remain in progress. Linux GUI smoke encountered a host renderer/audio
-failure after its first success signal; no GUI/restart pass is claimed for this
-turn. The installed workstation database has not been replaced during testing.
+password/API acceptance with that account. Sign-in on the affected computer
+remains an acceptance step. Linux native UI and separate process-restart checks
+both pass with script exit zero; host renderer/audio diagnostics were observed.
+The installed workstation database has not been replaced during testing.
+
+[Release 0.1.11](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.11)
+is public and selected as the latest updater release. Immutable source tag:
+`8fa8f1c34dd14351c167f5bd466112e916d9d6a7`; successful Windows workflow:
+`38119863188`. Windows passes 220 native tests, 27 packaged Auth tests, all 88
+server unit tests, the system HTTPS probe, native/server contracts and 25 adapter
+tests plus rendered UI checks.
+
+The Windows installer is
+`Client/dist-windows/v0.1.11/ArmStrong.Fitness_0.1.11_x64-setup.exe`,
+224,906,205 bytes, SHA-256
+`e944b4e5f200613cc6325a21d9c9e5126c193a7a689d9b1d162fcd674940858c`.
+Archive integrity/eight-file allowlist, x64/static runtime, embedded WebView2,
+native reset payload, demo/smoke exclusion, updater signature and trusted comment
+checks pass. The Arch Linux package is
+`Client/dist-linux/v0.1.11/armstrong-fitness-0.1.11-1-x86_64.pkg.tar.zst`,
+9,306,147 bytes, SHA-256
+`34a82de22452e64031f2981e11baba325d9cc828206bdaf97a76591cabaa1ed6`.
+Archive integrity/17-path allowlist, version, exact stripped native payload,
+launcher/icon/README and build-host runtime dependencies pass.
+
+The configured public updater returns the verified 0.1.11 manifest. Full
+anonymous Windows and Linux downloads match their exact local sizes, SHA-256
+values and GitHub asset digests. The downloaded Windows installer verifies with
+the existing updater key. Public checksums, signature and reset instructions
+match the checked files. Packages, verification reports and API source are
+attached; earlier release tags and artifacts remain preserved.
+
+Updated Render source is published in `server/armstrong-render-source.zip`,
+189,605 bytes, SHA-256
+`5d0d3edba59c8be7d4b1c0970e7b516570b1613da5e1d8f0598650a2bac12337`.
+The allowlisted archive matches tagged source and excludes private configuration
+and data. This session has no connected Render account, so updated API source
+deployment remains pending; the released client supports the existing API's
+HTTP-200 directive. Physical Windows installation and NFC reader/printer
+operation remain separate acceptance checks. See [delivery](docs/DELIVERY.md).
 
 ## Current update: version 0.1.10 published
 

@@ -13,6 +13,17 @@ Keep inactive/demoted accounts, other gyms and wrong possession proofs refused.
 Verify real Postgres/Auth, cancellation, expiry, backup and rollback behavior;
 publish the fix as 0.1.11 for Windows and Arch without changing older artifacts.
 
+Completed: migration 11 and all six private reset markers are applied atomically
+with existing gym/business rows preserved. Real isolated Auth/Postgres,
+rollback-only production SQL, native backup/expiry/rollback, UI/restart and
+Windows CI checks pass. The Windows installer and Arch package are public as
+0.1.11; the configured updater and full anonymous downloads match verified sizes
+and checksums, and the Windows updater signature passes. Earlier artifacts and the protected production backup are
+preserved. Production Administrator sign-in on the affected computer and physical
+Windows/hardware interaction remain acceptance steps. Updated API source is
+published; the released client supports the existing deployed API while Render
+connection is pending.
+
 ## Authorized version 0.1.10 release — 2026-10-11
 
 The user requests completing and publishing the latest version. Commit and push

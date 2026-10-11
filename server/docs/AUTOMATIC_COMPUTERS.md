@@ -38,10 +38,14 @@ upgrading an existing read-only computer, exact retries, unchanged credentials,
 wrong secrets, ordinary revoked-computer approval, reset-marker revocation,
 unknown subjects, Reception, inactive/demoted
 accounts and cross-gym/JWT-subject denials. Synthetic fixtures roll back. This
-verifies SQL behavior; desktop login and OS credential acceptance remain separate.
+verifies SQL behavior. Real isolated Auth/Postgres API integration and native
+backup, cancellation, expiry, vault-failure and rollback checks also pass. Actual
+production Administrator sign-in on the affected computer remains an acceptance
+step.
 
-Deploy the updated server source to Render, preserving the restricted runtime
-login and verified TLS CA. Add the following environment variable:
+The current Render service already enables automatic enrollment. Preserve its
+restricted runtime login, verified TLS CA and this environment variable when
+deploying the published 0.1.11 API source:
 
 ```text
 AUTOMATIC_DEVICE_ENROLLMENT=true
@@ -54,10 +58,16 @@ still verifies the bearer identity online before the function call. Native
 desktop login now prepares its OS credential automatically and sends its own
 device proof; ordinary users do not edit server env files per computer.
 
-Migration 5 is applied to production and works with the existing automatic
-enrollment endpoint: fresh online sign-in grants Administrator editing access.
-The additional role-based API request checks remain local until source is
-published/deployed. Production verification preserves all existing records;
-real enrollment probes run inside a rolled-back transaction and preserve device
-credentials. Shared financial/stock download, offline/reconnect acceptance and
-general conflict recovery remain separate release gates.
+Production migrations 1–11 are applied. Migration 11 and all six markers from the
+approved reset backup were committed atomically, with existing gym/business
+table fingerprints unchanged. Reset-marked registrations remain inactive. The
+owner and restricted runtime return the scoped directive using the approved
+Administrator and existing OS-vault possession proof; production SQL regression
+fixtures roll back. Marker privacy and function privileges pass verification.
+
+Release 0.1.11 includes the updated API source archive. It has not been deployed
+through this session's unconnected Render account. The existing API forwards the
+SQL directive as HTTP 200, which the released native client supports; the update
+can be deployed independently to use the explicit HTTP-403 envelope and startup
+marker checks. Shared financial/stock download, offline/reconnect acceptance and
+general conflict recovery remain separate acceptance work.
