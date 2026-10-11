@@ -11,6 +11,8 @@ DECLARE
   previous_reader uuid := gen_random_uuid();
   new_device uuid := gen_random_uuid();
   foreign_device uuid := gen_random_uuid();
+  reset_device uuid := gen_random_uuid();
+  reset uuid := gen_random_uuid();
   proof text := repeat('a',64);
   reply jsonb;
   original_devices jsonb;
@@ -63,11 +65,28 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   UPDATE armstrong.devices SET active=false WHERE gym_id=gym AND id=previous_reader;
+  reply := armstrong.enroll_desktop(admin,previous_reader,proof);
+  IF reply->'device'->>'canWrite' IS DISTINCT FROM 'true'
+    OR NOT (SELECT active FROM armstrong.devices WHERE gym_id=gym AND id=previous_reader) THEN
+    RAISE EXCEPTION 'verified Administrator did not approve its revoked computer';
+  END IF;
+  INSERT INTO armstrong.devices(gym_id,id,secret_sha256,active,can_write)
+    VALUES(gym,reset_device,proof,false,false);
+  INSERT INTO armstrong.production_reset_devices(gym_id,device_id,reset_id) VALUES(gym,reset_device,reset);
+  reply := armstrong.enroll_desktop(admin,reset_device,proof);
+  IF reply IS DISTINCT FROM jsonb_build_object('productionProfileResetRequired',jsonb_build_object('resetId',reset,'gymId',gym,'deviceId',reset_device))
+    OR (SELECT active FROM armstrong.devices WHERE gym_id=gym AND id=reset_device) THEN
+    RAISE EXCEPTION 'production reset proof did not retain revocation';
+  END IF;
   BEGIN
-    PERFORM armstrong.enroll_desktop(admin,previous_reader,proof);
-    RAISE EXCEPTION 'revoked device was revived';
+    PERFORM armstrong.enroll_desktop(admin,reset_device,repeat('b',64));
+    RAISE EXCEPTION 'wrong possession proof received reset directive';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  IF has_table_privilege('anon','armstrong.production_reset_devices','SELECT')
+    OR has_table_privilege('authenticated','armstrong.production_reset_devices','SELECT') THEN
+    RAISE EXCEPTION 'reset markers exposed to public clients';
+  END IF;
   UPDATE armstrong.staff SET active=false WHERE gym_id=gym AND user_id=admin;
   BEGIN
     PERFORM armstrong.enroll_desktop(admin,new_device,proof);
@@ -90,5 +109,6 @@ BEGIN
 END $$;
 ROLLBACK;
 SELECT true AS multiple_admin_devices, true AS retained_credentials,
-  true AS revoked_and_inactive_denied, true AS reception_and_other_gym_denied,
+  true AS revoked_computer_approved, true AS reset_computer_remains_revoked,
+  true AS inactive_and_demoted_denied, true AS reception_and_other_gym_denied,
   true AS private_function_permissions, true AS synthetic_rows_rolled_back;

@@ -143,6 +143,34 @@ fn renewal_rotates_private_tokens_and_reverifies_online_identity_and_device_scop
 }
 
 #[test]
+fn renewal_reset_directives_require_password_sign_in_without_creating_a_new_device() {
+    let f = Fixture::new();
+    let state = f.login(&mut f.mock()).unwrap().renewal().unwrap();
+    for status in [200, 403] {
+        let mut responses = f.responses();
+        let details = json!({"resetId":id(),"gymId":f.gym,"deviceId":f.device});
+        responses[2] = if status == 200 {
+            json!({"productionProfileResetRequired":details})
+        } else {
+            json!({"error":"production_profile_reset_required","details":details})
+        };
+        let mut replies: VecDeque<_> = responses.into_iter().map(|body| Ok(reply(body))).collect();
+        replies[2].as_mut().unwrap().status = status;
+        let mut mock = Mock {
+            replies,
+            requests: vec![],
+        };
+        assert!(matches!(
+            renew(&mut mock, &f.config, &state),
+            Err(RefreshFailure::Refused)
+        ));
+        assert_eq!(mock.requests.len(), 3);
+        assert_eq!(f.count("users"), 0);
+        assert_eq!(f.count("audit"), 0);
+    }
+}
+
+#[test]
 fn renewal_refuses_account_substitution_demoted_roles_and_foreign_gyms_without_local_grants() {
     let f = Fixture::new();
     let state = f.login(&mut f.mock()).unwrap().renewal().unwrap();

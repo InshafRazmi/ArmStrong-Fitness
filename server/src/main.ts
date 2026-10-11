@@ -21,8 +21,8 @@ try {
   await pool.query("SELECT 1");
   await verifyBusinessReadiness(pool);
   if (c.automaticEnrollment) {
-    const permission = await pool.query("SELECT has_function_privilege(current_user,'armstrong.enroll_desktop(uuid,uuid,text)','EXECUTE') AS allowed");
-    if (permission.rows[0]?.allowed !== true) throw new Error('Automatic device enrollment schema or runtime permission is missing');
+    const permission = await pool.query("SELECT has_function_privilege(current_user,'armstrong.enroll_desktop(uuid,uuid,text)','EXECUTE') AS allowed, to_regclass('armstrong.production_reset_devices') IS NOT NULL AS reset_ready");
+    if (permission.rows[0]?.allowed !== true || permission.rows[0]?.reset_ready !== true) throw new Error('Automatic device enrollment schema or runtime permission is missing');
   }
   for (const signal of ["SIGINT", "SIGTERM"])
     process.once(signal, async () => {

@@ -33,6 +33,7 @@ pub struct PendingDesktopLogin {
     epoch: u64,
     verified: VerifiedEnrollment,
     restore: Option<super::recovery::NativeRestore>,
+    production_reset: Option<super::recovery::NativeProductionReset>,
 }
 // An opaque native job. The webview cannot supply its session, account, scope,
 // database path or credentials. A dedicated connection avoids I/O under UI locks.
@@ -260,6 +261,12 @@ impl DesktopAuth {
         let mut exchange = NativeHttps::new(&config.auth_origin, &config.api_origin);
         let verified =
             super::native_auth::login(&mut exchange, config, &device, secret, email, password)?;
+        let production_reset = if verified.production_reset().is_some() {
+            restore = None;
+            Some(Store::open(path)?.prepare_production_reset(&verified)?)
+        } else {
+            None
+        };
         if let Some(candidate) = restore.as_mut() {
             let mut transport = verified
                 .recovery_transport(NativeHttps::new(&config.auth_origin, &config.api_origin))?;
@@ -274,6 +281,7 @@ impl DesktopAuth {
             epoch,
             verified,
             restore,
+            production_reset,
         })
     }
     pub fn finish(
@@ -288,6 +296,20 @@ impl DesktopAuth {
         store: &mut Store,
         pending: PendingDesktopLogin,
         vault: &mut impl super::native_credentials::OfflineVault,
+    ) -> Result<DesktopAuthStatus> {
+        self.finish_with_vaults(
+            store,
+            pending,
+            vault,
+            &mut super::native_credentials::OsVault,
+        )
+    }
+    fn finish_with_vaults(
+        &self,
+        store: &mut Store,
+        pending: PendingDesktopLogin,
+        vault: &mut impl super::native_credentials::OfflineVault,
+        credentials: &mut impl super::native_credentials::CredentialVault,
     ) -> Result<DesktopAuthStatus> {
         if pending.epoch != self.epoch.load(Ordering::SeqCst) {
             return Err("Sign-in was cancelled or superseded; permissions remain locked".into());
@@ -311,7 +333,12 @@ impl DesktopAuth {
         if let Some(recovery) = pending.restore {
             recovery.commit(store)?;
         }
-        store.enroll_native(&pending.verified)?;
+        let reset_result = if let Some(reset) = pending.production_reset {
+            Some(reset.commit(store, &pending.verified, credentials)?)
+        } else {
+            store.enroll_native(&pending.verified)?;
+            None
+        };
         // Only the agreed Administrator can operate this desktop. Reception
         // enrollment remains an API role, without desktop control grants.
         if let Err(error) = store.native_identity(false) {
@@ -338,6 +365,14 @@ impl DesktopAuth {
         self.online_transport.store(true, Ordering::SeqCst);
         drop(transport);
         let mut status = self.status(store)?;
+        if let Some(reset) = reset_result {
+            status.reason = format!(
+                "Production profile reset completed. Previous local records are saved at {}",
+                reset["recoveryPath"]
+                    .as_str()
+                    .unwrap_or("the recovery backup")
+            );
+        }
         if saved.is_err() {
             status.reason = "Signed in online. Offline access could not be saved; unlock the OS credential store and sign in again.".into();
         }
@@ -429,6 +464,7 @@ impl DesktopAuth {
                     epoch: result.epoch,
                     verified,
                     restore: None,
+                    production_reset: None,
                 },
             );
         }

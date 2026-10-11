@@ -1,4 +1,6 @@
 use super::*;
+#[path = "production_reset_tests.rs"]
+mod production_reset_tests;
 const BUNDLED: &str = r#"{"authOrigin":"https://auth.example","apiOrigin":"https://api.example","publishableKey":"sb_publishable_mock"}"#;
 #[derive(Default)]
 struct RecoveryCloud {
@@ -136,6 +138,7 @@ fn restored_fixture() -> (
             epoch,
             verified: proof,
             restore: None,
+            production_reset: None,
         },
         &mut AccessVault::default(),
     )
@@ -247,6 +250,7 @@ fn online_restore_reconciles_newer_cloud_payment_receipt_and_plan_before_unlocki
                 epoch,
                 verified: proof,
                 restore: Some(candidate),
+                production_reset: None,
             },
             &mut AccessVault::default(),
         )
@@ -295,6 +299,7 @@ fn lost_response_during_restore_keeps_guard_and_retries_the_original_request() {
             epoch,
             verified: proof,
             restore: Some(candidate),
+            production_reset: None,
         },
         &mut AccessVault::default(),
     )
@@ -344,7 +349,8 @@ fn logout_and_external_storage_change_refuse_completed_restore_results() {
                 PendingDesktopLogin {
                     epoch,
                     verified: proof,
-                    restore: Some(candidate)
+                    restore: Some(candidate),
+                    production_reset: None,
                 },
                 &mut AccessVault::default()
             )
@@ -461,6 +467,7 @@ fn verified_native_login_saves_bounded_offline_access_without_bearer_or_password
                 epoch,
                 verified,
                 restore: None,
+                production_reset: None,
             },
             &mut vault,
         )
@@ -494,6 +501,7 @@ fn native_logout_invalidates_dedicated_worker_and_queued_job_before_network() {
             epoch,
             verified,
             restore: None,
+            production_reset: None,
         },
         &mut vault,
     )
@@ -523,6 +531,7 @@ fn logout_cancels_queued_and_completed_session_renewal_without_unlocking_or_netw
             epoch,
             verified,
             restore: None,
+            production_reset: None,
         },
         &mut vault,
     )
@@ -877,6 +886,7 @@ fn verified_login_attributes_member_payment_receipt_and_audit_to_native_actor() 
                 epoch,
                 verified,
                 restore: None,
+                production_reset: None,
             },
         )
         .unwrap();
@@ -964,7 +974,8 @@ fn cancelled_login_and_reception_do_not_bind_or_unlock_the_database() {
                 PendingDesktopLogin {
                     epoch,
                     verified,
-                    restore: None
+                    restore: None,
+                    production_reset: None,
                 }
             )
             .is_err());
@@ -995,6 +1006,7 @@ fn authenticated_restore_preserves_actor_auth_requirement_and_locks_session() {
             epoch,
             verified,
             restore: None,
+            production_reset: None,
         },
     )
     .unwrap();
@@ -1048,6 +1060,7 @@ fn backup_without_restoration_actor_refuses_replacement_and_preserves_records() 
             epoch,
             verified,
             restore: None,
+            production_reset: None,
         },
     )
     .unwrap();

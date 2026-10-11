@@ -28,6 +28,13 @@ pub(super) struct RestoreCandidate {
     file: TemporaryFile,
     state: String,
     checksum: String,
+    production_reset: bool,
+}
+pub(super) struct NativeProductionReset {
+    file: TemporaryFile,
+    original_state: String,
+    old_device: String,
+    session: super::removal::Session,
 }
 // Opaque native recovery result: never supplied by the webview or a backup file.
 pub(super) struct NativeRestore {
@@ -428,6 +435,53 @@ impl NativeRestore {
             })
     }
 }
+impl NativeProductionReset {
+    pub(super) fn commit(
+        self,
+        store: &mut Store,
+        verified: &super::native_auth::VerifiedEnrollment,
+        vault: &mut impl super::native_credentials::CredentialVault,
+    ) -> Result<Value> {
+        let check_expiry = || -> Result<()> {
+            if self.session.expires_at <= Utc::now() || verified.valid_until() <= Utc::now() {
+                return Err(
+                    "Production reset authorization expired; original records retained".into(),
+                );
+            }
+            Ok(())
+        };
+        check_expiry()?;
+        let fresh = Store::open(&self.file.0)?;
+        let preview = store.preview_restore_inner(fresh.backup_envelope()?, true)?;
+        drop(fresh);
+        let (device, secret) = verified.reset_device_credentials();
+        let result = store.restore_checked_with(
+            preview["token"].as_str().ok_or("Missing native production reset token")?.into(),
+            |conn| {
+                check_expiry()?;
+                let current: String = conn.query_row("SELECT value FROM metadata WHERE key='device_id'", [], |r| r.get(0)).map_err(db_error)?;
+                if current != self.old_device || storage_fingerprint(conn)? != self.original_state {
+                    return Err("Profile changed during production reset; original records retained".into());
+                }
+                // Create a separate item. Never rotate or remove the old proof.
+                if vault.read(device)?.is_some() {
+                    return Err("Fresh production credential identity already exists; original records retained".into());
+                }
+                vault.create(device, secret)?;
+                if vault.read(device)?.as_deref() != Some(secret) {
+                    return Err("Production credential was not saved durably; original records retained".into());
+                }
+                Ok(())
+            },
+            |conn| {
+                check_expiry()?;
+                super::removal::current_session(conn, &self.session)
+            },
+        )?;
+        store.removal_session = Some(self.session);
+        Ok(result)
+    }
+}
 fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
@@ -563,6 +617,98 @@ fn summary(snapshot: &Value) -> Value {
     json!({"members":snapshot["members"].as_array().map_or(0,Vec::len),"periods":snapshot["periods"].as_array().map_or(0,Vec::len),"payments":snapshot["payments"].as_array().map_or(0,Vec::len),"sales":snapshot["sales"].as_array().map_or(0,Vec::len),"expenses":snapshot["expenses"].as_array().map_or(0,Vec::len),"pending":snapshot["pending"],"auditCount":snapshot["auditCount"]})
 }
 impl Store {
+    pub(super) fn prepare_production_reset(
+        &self,
+        verified: &super::native_auth::VerifiedEnrollment,
+    ) -> Result<NativeProductionReset> {
+        let reset = verified
+            .production_reset()
+            .ok_or("Missing verified production reset directive")?;
+        let scope = super::member_worker::scope(&self.conn)?.ok_or(
+            "Production reset requires the original enrolled profile; original records retained",
+        )?;
+        let device: String = self
+            .conn
+            .query_row(
+                "SELECT value FROM metadata WHERE key='device_id'",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(db_error)?;
+        if !verified.is_administrator()
+            || verified.valid_until() <= Utc::now()
+            || scope.device_id != reset.device_id
+            || device != reset.device_id
+            || scope.gym_id != reset.gym_id
+            || scope.gym_id != verified.reset_scope().gym_id
+            || scope.server_origin != verified.reset_scope().server_origin
+        {
+            return Err("Production reset does not match this profile or verified Administrator; original records retained".into());
+        }
+        let original_state = storage_fingerprint(&self.conn)?;
+        let file = TemporaryFile(
+            self.files_dir()?
+                .join(format!("production-reset-{}.sqlite3", id())),
+        );
+        let mut fresh = Store::open(&file.0)?;
+        let (new_device, secret) = verified.reset_device_credentials();
+        super::native_credentials::checked_device(new_device)?;
+        super::native_credentials::checked_secret(secret)?;
+        if new_device == device {
+            return Err("Production reset did not create a fresh identity".into());
+        }
+        fresh
+            .conn
+            .execute(
+                "UPDATE metadata SET value=?1 WHERE key='device_id'",
+                [new_device],
+            )
+            .map_err(db_error)?;
+        fresh
+            .conn
+            .execute(
+                "INSERT INTO metadata VALUES('native_device_secret_sha256',?1)",
+                [super::native_credentials::digest(secret)],
+            )
+            .map_err(db_error)?;
+        fresh
+            .conn
+            .execute(
+                "INSERT INTO metadata VALUES('native_auth_required','1')",
+                [],
+            )
+            .map_err(db_error)?;
+        fresh.enroll_native(verified)?;
+        fresh
+            .conn
+            .execute(
+                "INSERT INTO metadata VALUES('production_reset_id',?1)",
+                [&reset.reset_id],
+            )
+            .map_err(db_error)?;
+        fresh
+            .conn
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+            .map_err(db_error)?;
+        let session = fresh
+            .removal_session
+            .clone()
+            .ok_or("Missing verified reset session")?;
+        drop(fresh);
+        verify_file(&file.0, SCHEMA_VERSION)?;
+        if storage_fingerprint(&self.conn)? != original_state {
+            return Err(
+                "Profile changed while preparing production reset; original records retained"
+                    .into(),
+            );
+        }
+        Ok(NativeProductionReset {
+            file,
+            original_state,
+            old_device: device,
+            session,
+        })
+    }
     pub(super) fn requires_restore_reconciliation(&self) -> Result<bool> {
         self.conn
             .query_row(
@@ -633,6 +779,13 @@ impl Store {
         Ok(json!({"path":path,"sha256":envelope.sha256}))
     }
     pub fn preview_restore(&mut self, envelope: BackupEnvelope) -> Result<Value> {
+        self.preview_restore_inner(envelope, false)
+    }
+    fn preview_restore_inner(
+        &mut self,
+        envelope: BackupEnvelope,
+        production_reset: bool,
+    ) -> Result<Value> {
         self.restore_candidate = None;
         if envelope.format != "armstrong-sqlite-backup"
             || envelope.format_version != 1
@@ -678,7 +831,10 @@ impl Store {
             .unwrap()
             .remove("reviewAuthorization");
         let backup = candidate.snapshot()?;
-        if source_device != device && current["auditCount"].as_i64().unwrap_or(1) != 0 {
+        if !production_reset
+            && source_device != device
+            && current["auditCount"].as_i64().unwrap_or(1) != 0
+        {
             return Err(
                 "Backup is from another device; device-transfer reconciliation is not implemented"
                     .into(),
@@ -697,6 +853,7 @@ impl Store {
             file,
             state: hash(current.to_string().as_bytes()),
             checksum: envelope.sha256,
+            production_reset,
         });
         Ok(result)
     }
@@ -726,61 +883,62 @@ impl Store {
         verify_file(&candidate.file.0, SCHEMA_VERSION)?;
         // Prepare reconciliation marker/audit/outbox inside the candidate. They arrive atomically with replacement.
         let mut staged = Store::open(&candidate.file.0)?;
-        let actor: Option<(String, String)> = self
-            .conn
-            .query_row(
-                "SELECT user_id,label FROM temp.native_actor LIMIT 1",
-                [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()
-            .map_err(db_error)?;
-        if let Some((user, label)) = actor {
-            let same: bool = staged
+        if !candidate.production_reset {
+            let actor: Option<(String, String)> = self
                 .conn
                 .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM users WHERE id=?1 AND subject=?2)",
-                    params![
-                        user,
-                        self.conn
-                            .query_row("SELECT subject FROM users WHERE id=?1", [&user], |r| r
-                                .get::<_, String>(
-                                0
-                            ))
-                            .map_err(db_error)?
-                    ],
-                    |r| r.get(0),
+                    "SELECT user_id,label FROM temp.native_actor LIMIT 1",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
                 )
+                .optional()
                 .map_err(db_error)?;
-            if !same {
-                return Err("Backup does not contain the verified restoration actor; administrator reconciliation is required before replacement".into());
+            if let Some((user, label)) = actor {
+                let same: bool = staged
+                    .conn
+                    .query_row(
+                        "SELECT EXISTS(SELECT 1 FROM users WHERE id=?1 AND subject=?2)",
+                        params![
+                            user,
+                            self.conn
+                                .query_row("SELECT subject FROM users WHERE id=?1", [&user], |r| {
+                                    r.get::<_, String>(0)
+                                })
+                                .map_err(db_error)?
+                        ],
+                        |r| r.get(0),
+                    )
+                    .map_err(db_error)?;
+                if !same {
+                    return Err("Backup does not contain the verified restoration actor; administrator reconciliation is required before replacement".into());
+                }
+                staged
+                    .conn
+                    .execute(
+                        "INSERT INTO temp.native_actor VALUES(?1,?2)",
+                        params![user, label],
+                    )
+                    .map_err(db_error)?;
             }
-            staged
+            let tx = staged
                 .conn
-                .execute(
-                    "INSERT INTO temp.native_actor VALUES(?1,?2)",
-                    params![user, label],
-                )
+                .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(db_error)?;
+            tx.execute("INSERT INTO metadata VALUES('restore_requires_reconciliation','1') ON CONFLICT(key) DO UPDATE SET value='1'",[]).map_err(db_error)?;
+            let auth_required:bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM metadata WHERE key IN ('native_auth_required','member_sync_scope'))",[],|r|r.get(0)).map_err(db_error)?;
+            if auth_required {
+                tx.execute("INSERT INTO metadata VALUES('native_auth_required','1') ON CONFLICT(key) DO NOTHING",[]).map_err(db_error)?;
+            }
+            record(
+                &tx,
+                "restore",
+                &id(),
+                None,
+                None,
+                json!({"backupSha256":candidate.checksum,"requiresReconciliation":true}),
+            )?;
+            tx.commit().map_err(db_error)?;
         }
-        let tx = staged
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(db_error)?;
-        tx.execute("INSERT INTO metadata VALUES('restore_requires_reconciliation','1') ON CONFLICT(key) DO UPDATE SET value='1'",[]).map_err(db_error)?;
-        let auth_required:bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM metadata WHERE key IN ('native_auth_required','member_sync_scope'))",[],|r|r.get(0)).map_err(db_error)?;
-        if auth_required {
-            tx.execute("INSERT INTO metadata VALUES('native_auth_required','1') ON CONFLICT(key) DO NOTHING",[]).map_err(db_error)?;
-        }
-        record(
-            &tx,
-            "restore",
-            &id(),
-            None,
-            None,
-            json!({"backupSha256":candidate.checksum,"requiresReconciliation":true}),
-        )?;
-        tx.commit().map_err(db_error)?;
         staged
             .conn
             .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -918,9 +1076,20 @@ impl Store {
             }
             integrity(&tx)?;
             after_copy(&tx)?; // Internal verification hook also exercises rollback after all tables copy.
+            if candidate.production_reset {
+                tx.execute(
+                    "INSERT INTO metadata VALUES('production_reset_recovery_path',?1)",
+                    [recovery["path"]
+                        .as_str()
+                        .ok_or("Missing durable reset backup path")?],
+                )
+                .map_err(db_error)?;
+            }
             tx.commit()
                 .map_err(|error| format!("Restore transaction could not commit: {error}"))?;
-            Ok(json!({"recoveryPath":recovery["path"],"requiresReconciliation":true}))
+            Ok(
+                json!({"recoveryPath":recovery["path"],"requiresReconciliation":!candidate.production_reset}),
+            )
         })();
         let detached = self
             .conn

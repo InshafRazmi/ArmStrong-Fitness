@@ -39,7 +39,7 @@ pub(super) fn checked_secret(secret: &str) -> Result<()> {
 pub(super) fn digest(secret: &str) -> String {
     format!("{:x}", Sha256::digest(secret.as_bytes()))
 }
-fn generate() -> Result<String> {
+pub(super) fn generate() -> Result<String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|_| "OS randomness unavailable; no credential created")?;
     let secret = bytes.iter().map(|byte| format!("{byte:02x}")).collect();

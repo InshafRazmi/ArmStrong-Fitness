@@ -1,5 +1,34 @@
 # Status — 2026-10-11
 
+## Current update: Administrator sign-in fix; 0.1.11 delivery in progress
+
+Valid Administrator sign-in approves ordinary computers with correct device
+proof. The six profiles revoked by the approved production reset remain revoked
+and receive a private scoped recovery directive. Native login creates a fresh
+identity, validates server/gym/device and preserves the old local profile through
+a durable validated backup before atomic replacement. Cancellation, expiry,
+changed storage, wrong scope/role and unavailable OS storage retain the original
+records. Session renewal requires interactive sign-in for a reset and cannot
+replace local data. Both deployed HTTP-200 and updated HTTP-403 directives are
+supported, so Render source rollout can follow independently.
+
+Real isolated Auth/Postgres and rollback-only SQL authorization checks pass;
+87 backend tests pass with one existing skip. The full packaged native suite
+passes 226 tests with three existing ignored probes; all 18 final native Auth
+checks, including interactive reset requirements on renewal, and strict Clippy
+pass. Frontend/UI checks pass. Production migration 11 and six private markers
+are committed atomically; every existing gym/business table fingerprint remained
+unchanged. Production SQL authorization regressions roll back all fixtures.
+The owner and restricted production runtime return the reset directive for the
+approved Administrator with existing OS-vault possession proof.
+
+The configured password diagnostic uses an unregistered account, whose live API
+enrollment is correctly refused. This turn does not claim production Administrator
+password/API acceptance with that account. Windows CI, package verification and
+publication remain in progress. Linux GUI smoke encountered a host renderer/audio
+failure after its first success signal; no GUI/restart pass is claimed for this
+turn. The installed workstation database has not been replaced during testing.
+
 ## Current update: version 0.1.10 published
 
 Staff can now be permanently deleted with payroll and attendance history

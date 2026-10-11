@@ -1,5 +1,18 @@
 # Core release plan
 
+## Administrator sign-in on any computer — 2026-10-11
+
+The owner confirms that valid Administrator credentials must approve the current
+computer automatically. Fresh computer enrollment already works, but the six
+pre-reset identities were revoked and still fail sign-in. Add a private marker
+for those reset profiles, return a specific recovery directive after verified
+Administrator/device proof, and let native login register a fresh identity and
+replace the old test profile only after a validated durable backup. Routine
+Administrator sign-in can reactivate its computer without a separate approval.
+Keep inactive/demoted accounts, other gyms and wrong possession proofs refused.
+Verify real Postgres/Auth, cancellation, expiry, backup and rollback behavior;
+publish the fix as 0.1.11 for Windows and Arch without changing older artifacts.
+
 ## Authorized version 0.1.10 release — 2026-10-11
 
 The user requests completing and publishing the latest version. Commit and push

@@ -45,6 +45,16 @@ export class MemberService {
         const hash = createHash('sha256').update(enrollment.deviceSecret).digest('hex');
         const reply = await db.query('SELECT armstrong.enroll_desktop($1::uuid,$2::uuid,$3::text) AS enrollment', [userId,enrollment.deviceId,hash]);
         if (reply.rows.length !== 1 || !reply.rows[0]?.enrollment) throw new ApiError(503,'service_unavailable');
+        const reset = reply.rows[0].enrollment.productionProfileResetRequired;
+        if (reset) {
+          // Only the private function can produce this after account/device proof.
+          // Project only the three public identifiers; never forward SQL details.
+          let details;
+          try { details = {resetId:uuid(reset.resetId),gymId:uuid(reset.gymId),deviceId:uuid(reset.deviceId)}; }
+          catch { throw new ApiError(503,'service_unavailable'); }
+          if (details.deviceId !== enrollment.deviceId) throw new ApiError(503,'service_unavailable');
+          throw new ApiError(403,'production_profile_reset_required',details);
+        }
         return reply.rows[0].enrollment;
       } catch (error) {
         if ((error as {code?: string}).code === '42501') throw new ApiError(403,'registration_not_authorized');

@@ -136,6 +136,19 @@ struct Enrollment {
     device: Device,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct ProductionResetDirective {
+    pub(super) reset_id: String,
+    pub(super) gym_id: String,
+    pub(super) device_id: String,
+}
+struct LoginDevice<'a> {
+    id: &'a str,
+    secret: String,
+    allow_profile_reset: bool,
+}
+
 // Fields are private, deliberately no Deserialize/Serialize/Debug/Clone. Only a
 // native Auth + online identity + authoritative API sequence can construct this.
 pub(crate) struct VerifiedEnrollment {
@@ -149,6 +162,7 @@ pub(crate) struct VerifiedEnrollment {
     refresh_token: Option<String>,
     secret: String,
     expires_at: DateTime<Utc>,
+    profile_reset: Option<ProductionResetDirective>,
 }
 // Rotating Auth credentials remain in native memory. They are never serialized
 // into SQLite, a backup, the OS offline grant, IPC or diagnostic output.
@@ -298,6 +312,16 @@ fn send(
     headers: Vec<(&'static str, String)>,
     body: Option<Value>,
 ) -> Result<Vec<u8>> {
+    json(request(exchange, step, method, url, headers, body)?, step)
+}
+fn request(
+    exchange: &mut impl HttpsExchange,
+    step: AuthStep,
+    method: &'static str,
+    url: String,
+    headers: Vec<(&'static str, String)>,
+    body: Option<Value>,
+) -> Result<Response> {
     let body = body
         .map(|value| serde_json::to_vec(&value))
         .transpose()
@@ -311,7 +335,7 @@ fn send(
             response_limit: RESPONSE_LIMIT,
         })
         .map_err(|error| connection_message(step, error))?;
-    json(reply, step)
+    Ok(reply)
 }
 
 // Runs without a database transaction/UI mutex. The native caller must obtain
@@ -354,17 +378,29 @@ pub(crate) fn login(
     )?;
     let tokens: Tokens =
         serde_json::from_slice(&bytes).map_err(|_| "Invalid account response; values withheld")?;
-    complete(exchange, config, device, secret, email, tokens, started)
+    complete(
+        exchange,
+        config,
+        LoginDevice {
+            id: device,
+            secret,
+            allow_profile_reset: true,
+        },
+        email,
+        tokens,
+        started,
+    )
 }
 fn complete(
     exchange: &mut impl HttpsExchange,
     config: &AuthConfig,
-    device: &str,
-    secret: String,
+    credentials: LoginDevice<'_>,
     email: &str,
     tokens: Tokens,
     started: DateTime<Utc>,
 ) -> Result<VerifiedEnrollment> {
+    let mut device = credentials.id.to_string();
+    let mut secret = credentials.secret;
     canonical_uuid(&tokens.user.id)?;
     if tokens.token_type != "bearer"
         || !(1..=86400).contains(&tokens.expires_in)
@@ -408,27 +444,85 @@ fn complete(
     if verified.id != tokens.user.id || verified.email.to_lowercase() != email.to_lowercase() {
         return Err("Sign-in and online identity mismatch; values withheld".into());
     }
-    let bytes = send(
-        exchange,
-        AuthStep::Enrollment,
-        "POST",
-        format!("{}/v1/enrollment", config.api_origin),
-        vec![
-            ("authorization", format!("Bearer {}", tokens.access_token)),
-            ("content-type", "application/json".into()),
-            ("accept", "application/json".into()),
-        ],
-        Some(json!({"protocolVersion":1,"deviceId":device,"deviceSecret":secret})),
-    )?;
+    let enroll = |exchange: &mut _, device: &str, secret: &str| {
+        request(
+            exchange,
+            AuthStep::Enrollment,
+            "POST",
+            format!("{}/v1/enrollment", config.api_origin),
+            vec![
+                ("authorization", format!("Bearer {}", tokens.access_token)),
+                ("content-type", "application/json".into()),
+                ("accept", "application/json".into()),
+            ],
+            Some(json!({"protocolVersion":1,"deviceId":device,"deviceSecret":secret})),
+        )
+    };
+    let response = enroll(exchange, &device, &secret)?;
+    let mut profile_reset = None;
+    let payload: Option<Value> = if matches!(response.status, 200 | 403)
+        && response.body.len() <= RESPONSE_LIMIT
+        && response.content_type.as_deref().is_some_and(|value| {
+            value
+                .split(';')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .eq_ignore_ascii_case("application/json")
+        }) {
+        serde_json::from_slice(&response.body).ok()
+    } else {
+        None
+    };
+    let reset = payload.as_ref().and_then(|body| {
+        if response.status == 403 && body["error"] == "production_profile_reset_required" {
+            Some(body["details"].clone())
+        } else if response.status == 200
+            && body.as_object().is_some_and(|fields| {
+                fields.len() == 1 && fields.contains_key("productionProfileResetRequired")
+            })
+        {
+            // The deployed protocol-1 API forwards the private SQL result.
+            // Accept its exact directive envelope during the staged API rollout.
+            Some(body["productionProfileResetRequired"].clone())
+        } else {
+            None
+        }
+    });
+    if !credentials.allow_profile_reset && reset.is_some() {
+        return Err("Production reset requires interactive sign-in".into());
+    }
+    let bytes = if let Some(reset) = reset.filter(|_| credentials.allow_profile_reset) {
+        let directive: ProductionResetDirective = serde_json::from_value(reset)
+            .map_err(|_| "Invalid production reset directive; original records retained")?;
+        canonical_uuid(&directive.reset_id)?;
+        canonical_uuid(&directive.gym_id)?;
+        canonical_uuid(&directive.device_id)?;
+        if directive.device_id != device {
+            return Err("Production reset device mismatch; original records retained".into());
+        }
+        device = id();
+        secret = super::native_credentials::generate()?;
+        let reply = json(enroll(exchange, &device, &secret)?, AuthStep::Enrollment)?;
+        profile_reset = Some(directive);
+        reply
+    } else {
+        json(response, AuthStep::Enrollment)?
+    };
     let enrollment: Enrollment = serde_json::from_slice(&bytes)
         .map_err(|_| "Invalid device enrollment response; values withheld")?;
     if enrollment.protocol_version != 1
         || enrollment.staff.id != verified.id
         || enrollment.device.id != device
+        || profile_reset.as_ref().is_some_and(|reset| {
+            !enrollment.device.can_write
+                || reset.gym_id != enrollment.gym.id
+                || !matches!(enrollment.staff.role, Role::Administrator)
+        })
     {
         return Err("Enrollment identity/device mismatch; values withheld".into());
     }
-    let scope = SyncScope::new(&config.api_origin, &enrollment.gym.id, device)?;
+    let scope = SyncScope::new(&config.api_origin, &enrollment.gym.id, &device)?;
     required(&enrollment.gym.name, "Enrolled gym name", 120)?;
     let name = required(&enrollment.staff.name, "Enrolled account name", 120)?;
     if expires_at <= Utc::now() {
@@ -445,6 +539,7 @@ fn complete(
         refresh_token: tokens.refresh_token,
         secret,
         expires_at,
+        profile_reset,
     })
 }
 pub(super) fn renew(
@@ -486,8 +581,11 @@ pub(super) fn renew(
         let verified = complete(
             &mut exchange,
             config,
-            &state.scope.device_id,
-            state.secret.clone(),
+            LoginDevice {
+                id: &state.scope.device_id,
+                secret: state.secret.clone(),
+                allow_profile_reset: false,
+            },
             &state.email,
             tokens,
             started,
@@ -498,8 +596,8 @@ pub(super) fn renew(
         }
         Ok(verified)
     })();
-    result.map_err(|_: String| {
-        if exchange.refused {
+    result.map_err(|error: String| {
+        if exchange.refused || error == "Production reset requires interactive sign-in" {
             RefreshFailure::Refused
         } else {
             RefreshFailure::Unavailable
@@ -507,6 +605,15 @@ pub(super) fn renew(
     })
 }
 impl VerifiedEnrollment {
+    pub(super) fn reset_scope(&self) -> &SyncScope {
+        &self.scope
+    }
+    pub(super) fn production_reset(&self) -> Option<&ProductionResetDirective> {
+        self.profile_reset.as_ref()
+    }
+    pub(super) fn reset_device_credentials(&self) -> (&str, &str) {
+        (&self.scope.device_id, &self.secret)
+    }
     pub(super) fn valid_until(&self) -> DateTime<Utc> {
         self.expires_at
     }

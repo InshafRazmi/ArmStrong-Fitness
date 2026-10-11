@@ -7,25 +7,27 @@ are preserved and access stays locked. The configuration-file instructions below
 describe the separate local development path. See
 [Windows delivery and unfinished account/offline gates](WINDOWS_INSTALLER.md).
 The approved Administrator is `armstrong@gmail.com`, display name **ArmStrong**,
-gym **ArmStrong Fitness**. Account-based computer approval SQL is provisioned;
-deploy the updated API and enable `AUTOMATIC_DEVICE_ENROLLMENT=true` before using
-it. See [automatic computer setup](../../server/docs/AUTOMATIC_COMPUTERS.md).
+gym **ArmStrong Fitness**. The production API enables account-based computer
+approval. See [automatic computer setup](../../server/docs/AUTOMATIC_COMPUTERS.md).
 
-This is implemented desktop wiring with local tests, **not live acceptance**.
 The HTTPS API, approved registration, usable OS credential storage and a GUI
-session are still required. Native member sync is wired to the HTTPS worker and
-scheduler; other modules remain local. The separate browser
-login is a demo and cannot grant a native session.
+session are required. Native all-module sync uses the HTTPS worker and scheduler.
+The separate browser login is a demo and cannot grant a native session. Local
+native tests and real isolated Auth/Postgres checks cover authorization; physical
+Windows/OS-vault and hardware acceptance remain separate.
 
 ## Automatic preparation and the older-server fallback
 
 Normal online login prepares this computer's OS credential and asks the API to
 approve it against the existing verified Administrator/gym. Every valid enrolled
-computer used by an active Administrator can read and write. Migration 5 upgrades
-older read-only enrollments on online sign-in while keeping their identity and
-credential hash. Exact retries preserve that grant, and revoked computers cannot
-register themselves again. Sign out and sign in online to refresh an older
-read-only session.
+computer used by an active Administrator can read and write. Migration 11
+reactivates ordinary computers at sign-in while preserving possession proof.
+Profiles privately marked by the approved production reset remain revoked;
+version 0.1.11 backs up their local database durably before creating a fresh
+profile/device identity. Recovery is available only after interactive password
+sign-in and verified online identity/enrollment. Session renewal cannot reset
+local data. See [production reset](PRODUCTION_RESET.md). Sign out and sign in
+online to refresh an older read-only session.
 No caller-supplied role, gym or writer flag is accepted. The following manual
 workflow remains for older deployed API versions and Administrator diagnostics.
 

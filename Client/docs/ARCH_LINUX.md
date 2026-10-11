@@ -1,10 +1,10 @@
 # Arch Linux x86_64 desktop
 
-Version 0.1.10 adds staff attendance totals, NIC reuse after permanent staff
-deletion, stable Online/Offline status, matching payment shortcuts and NFC save
-animation/sound. Shared data requires server migration 10 and the schema-12 API.
-Previously enrolled computers must follow the approved
-[production reset](https://github.com/InshafRazmi/ArmStrong-Fitness/blob/v0.1.10/Client/docs/PRODUCTION_RESET.md), keeping their old profile as a backup.
+Version 0.1.11 lets valid Administrator sign-in approve the current computer.
+Profiles marked by the approved production reset recover automatically after a
+validated durable local backup, using a fresh device identity. Shared data
+requires server migration 11 and the schema-12 API. See
+[production reset](https://github.com/InshafRazmi/ArmStrong-Fitness/blob/v0.1.11/Client/docs/PRODUCTION_RESET.md).
 
 This is an acceptance build, not a final all-features release. Windows remains
 the mandatory release platform. The native app embeds its frontend and the
@@ -18,7 +18,7 @@ libraries must be kept together; this build used glibc 2.44 and WebKitGTK 4.1.
 
 ```sh
 sudo pacman -Syu
-sudo pacman -U ./armstrong-fitness-0.1.10-1-x86_64.pkg.tar.zst
+sudo pacman -U ./armstrong-fitness-0.1.11-1-x86_64.pkg.tar.zst
 armstrong-fitness
 ```
 
@@ -33,9 +33,10 @@ First sign-in needs the approved Administrator account, internet and server-side
 account/gym registration. The app prepares its computer credential automatically.
 The new account-based computer approval endpoint must be deployed/enabled on the
 API; the older endpoint still needs manual computer approval. An active
-Administrator can read and write from any valid enrolled computer. Migration 5
-upgrades older read-only enrollments on online sign-in without replacing device
-credentials. If an open session still reports read-only access, sign out and
+Administrator can read and write from any valid enrolled computer. Migration 11
+reactivates ordinary computers with valid possession proof and upgrades older
+read-only enrollments. Reset-marked profiles remain revoked and receive the
+specific recovery directive; their original credential is never replaced. If an open session still reports read-only access, sign out and
 sign in online to obtain the current permission.
 This update includes Staff, monthly personal-training invoices, combined member
 payments and salary-plus-collected-fee payouts. It also includes compact login/

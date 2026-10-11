@@ -1,4 +1,4 @@
-# Production reset for version 0.1.10
+# Production reset and automatic recovery in version 0.1.11
 
 The owner requested a clean production start. ArmStrong Fitness's cloud members,
 staff profiles, attendance, invoices, payments, stock, expenses and audit/sync
@@ -6,9 +6,27 @@ history were cleared on 2026-10-11. The Administrator account and gym registrati
 remain. A protected pre-reset cloud backup is retained outside Git.
 
 Previously enrolled computers were revoked so their old local test data cannot
-upload into the empty production gym. Installing an update preserves local
-databases, so those computers need a fresh local profile before signing in.
-New computers can install 0.1.10 and sign in normally.
+upload into production. In version 0.1.11, install the update and sign in online
+with the existing Administrator account. The app recognizes only profiles marked
+by this approved reset, saves a validated durable local backup, and starts a fresh
+profile with a new computer identity. The original device credential is retained.
+The login result shows the backup path, also saved in local metadata. Keep it
+private and do not restore the cleared test history into the production profile.
+
+New computers can install and sign in normally. Ordinary Administrator sign-in
+also reactivates its computer when it has the correct existing possession proof.
+Missing OS credentials, mismatched gyms/servers, cancelled or expired sign-in,
+concurrent storage changes and failed backup/replacement retain the original
+profile. Unlock the OS credential store and retry online when necessary.
+
+Configure the gym profile, admission fee and membership plans before recording
+production activity. Application upgrades preserve production records; this
+automatic replacement applies only to the six explicitly reset profiles.
+
+## Manual fallback for version 0.1.10
+
+The older release requires a fresh local profile using the steps below. Version
+0.1.11 performs the approved recovery during Administrator sign-in.
 
 ## Previously enrolled Windows computer
 

@@ -27,3 +27,19 @@ test('automatic enrollment / SQL mock: SQL access denial is redacted and connect
   await assert.rejects(service.enroll(randomUUID(),{protocolVersion:1,deviceId:randomUUID(),deviceSecret:'a'.repeat(64)}),(error:unknown)=>error instanceof ApiError && error.status===403 && !error.message.includes('private'));
   assert.ok(released);
 });
+test('automatic enrollment: verified reset directive returns only scoped public identifiers',async()=>{
+  const user=randomUUID(),device=randomUUID(),details={resetId:randomUUID(),gymId:randomUUID(),deviceId:device};
+  let released=0;
+  const service=new MemberService({connect:async()=>({query:async()=>({rows:[{enrollment:{productionProfileResetRequired:{...details,private:'withheld'}}}]}),release:()=>{released++;}})},true);
+  await assert.rejects(service.enroll(user,{protocolVersion:1,deviceId:device,deviceSecret:'a'.repeat(64)}),(error:unknown)=>{
+    assert.ok(error instanceof ApiError);assert.equal(error.status,403);assert.equal(error.code,'production_profile_reset_required');assert.deepEqual(error.details,details);return true;
+  });
+  assert.equal(released,1);
+});
+test('automatic enrollment: malformed or substituted reset device is unavailable without a directive',async()=>{
+  const device=randomUUID();
+  for(const reset of [{resetId:'bad',gymId:randomUUID(),deviceId:device},{resetId:randomUUID(),gymId:randomUUID(),deviceId:randomUUID()}]) {
+    const service=new MemberService({connect:async()=>({query:async()=>({rows:[{enrollment:{productionProfileResetRequired:reset}}]}),release:()=>{}})},true);
+    await assert.rejects(service.enroll(randomUUID(),{protocolVersion:1,deviceId:device,deviceSecret:'a'.repeat(64)}),(error:unknown)=>error instanceof ApiError&&error.status===503&&error.details===null);
+  }
+});
