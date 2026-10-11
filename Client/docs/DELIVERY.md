@@ -1,8 +1,11 @@
 # Desktop delivery
 
-Version [0.1.11](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.11)
+Version [0.1.12](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.12)
 is published as the latest Windows updater release, with an Arch Linux x86_64
-package. Valid Administrator sign-in automatically approves ordinary computers.
+package. Administrators can enter existing members from paper records with
+original dates, agreed fees, past payments and opening dues. Past payments do not
+create new cash income. See [entry guide](EXISTING_MEMBERS.md).
+Valid Administrator sign-in automatically approves ordinary computers.
 Profiles revoked by the approved production reset are recovered during online
 sign-in: native code preserves a validated durable backup, enrolls a fresh
 identity and replaces the old local profile atomically.
@@ -21,7 +24,7 @@ gym registration remain. A protected pre-reset backup is retained privately;
 the other gyms were left unchanged. The six old computer registrations were
 revoked so their local test history cannot upload into the clean production gym.
 
-Install version 0.1.11 and sign in online with the retained Administrator account.
+Install version 0.1.12 and sign in online with the retained Administrator account.
 For a reset-marked profile, the app retains the old database in a validated backup
 and reports its path after recovery. Keep that backup. See
 [production reset recovery](PRODUCTION_RESET.md). Configure the gym profile,
@@ -38,19 +41,19 @@ needed on the destination computer. The signed updater is available in
 Settings → Application updates. Its signature is checked with the existing app
 public key; no Authenticode publisher certificate is configured.
 
-Windows files are also retained locally under `Client/dist-windows/v0.1.11/`,
+Windows files are also retained locally under `Client/dist-windows/v0.1.12/`,
 with `SHA256SUMS`, `latest.json`, the updater signature and `VERIFICATION.json`.
 See [Windows installation and builds](WINDOWS_INSTALLER.md).
 
 The Linux package is
-`Client/dist-linux/v0.1.11/armstrong-fitness-0.1.11-1-x86_64.pkg.tar.zst`.
+`Client/dist-linux/v0.1.12/armstrong-fitness-0.1.12-1-x86_64.pkg.tar.zst`.
 The release includes `SHA256SUMS-LINUX`, `VERIFICATION-LINUX.json` and
 `BUILD-INFO-LINUX.json`. Update Arch fully before installing:
 
 ```sh
 sha256sum -c SHA256SUMS-LINUX
 sudo pacman -Syu
-sudo pacman -U ./armstrong-fitness-0.1.11-1-x86_64.pkg.tar.zst
+sudo pacman -U ./armstrong-fitness-0.1.12-1-x86_64.pkg.tar.zst
 armstrong-fitness
 ```
 
@@ -61,8 +64,8 @@ read and write from any valid enrolled computer.
 
 ## Source and deployment
 
-The immutable release tag `v0.1.11` selects source commit
-`8fa8f1c34dd14351c167f5bd466112e916d9d6a7`. The Windows workflow builds a draft
+The immutable release tag `v0.1.12` selects source commit
+`49191600d3b21213f7a386c5ccdbc741cd7ef100`. The Windows workflow builds a draft
 release from that tag; publication follows installer/signature checks. Existing
 release tags and packages remain unchanged.
 
@@ -81,11 +84,16 @@ permissions, private reset markers, history guards and current-staff NIC
 uniqueness. Keep owner credentials outside the runtime service.
 
 `server/armstrong-render-source.zip` is the allowlisted API source snapshot,
-including migration 11 and vendored types, with an adjacent SHA-256 file. It
+including the paper-period invoice guard, migration 11 and vendored types, with
+an adjacent SHA-256 file and a source verification report. It
 excludes private environment files, credentials, certificates and databases.
-The updated API source is published but has not been deployed through this
-session's unconnected Render account. The existing deployed API forwards the
-SQL recovery directive in HTTP 200; version 0.1.11 supports that response and the
+The updated API source is published but deployment is not verified through
+this session's unconnected Render account. Use Manual Deploy → Deploy latest
+commit in the existing service after connecting access; a restart does not
+replace its source. The new guard refuses older clients' full invoices linked
+to imported paper periods; current upgraded clients also enforce this locally.
+No new migration is needed for paper entry. The existing deployed API forwards the
+SQL recovery directive in HTTP 200; version 0.1.12 supports that response and the
 updated API's HTTP 403 envelope. Recovery therefore supports the existing API.
 Use GitHub's release tag for the complete application source. See
 [automatic computer setup](../../server/docs/AUTOMATIC_COMPUTERS.md),
@@ -97,7 +105,9 @@ Use GitHub's release tag for the complete application source. See
 Native business/authorization, packaged Auth, server protocol and interface
 checks pass on the Windows runner. Local Rust/Clippy, frontend builds, real
 isolated Auth/Postgres Administrator enrollment and Linux desktop process restart
-also pass. Production owner and restricted runtime SQL checks return the reset
+also pass, including paper-entry history, later real collections, exact retries
+and rejection of an older-client duplicate invoice with all fixture writes
+rolled back. Production owner and restricted runtime SQL checks return the reset
 directive for the approved Administrator and existing OS-vault possession proof.
 Production Administrator password/API acceptance was not retested with an
 approved account in this turn; sign-in on the affected computer remains an
@@ -110,7 +120,8 @@ updater feed and full anonymous Windows/Linux downloads match the verified
 artifacts. GitHub's public asset digests also match the checked files. The release
 includes verification reports.
 
-Physical Windows installation, actual NFC reader/printer operation and complete
+Successful Administrator paper-entry form interaction, physical Windows
+installation, actual NFC reader/printer operation and complete
 network outage/reconnect acceptance remain separate checks. General conflict
 review and large/legacy bootstrap remain product work outside this update. See
 [backup recovery](RESTORE_RECOVERY.md) and [current status](../STATUS.md).

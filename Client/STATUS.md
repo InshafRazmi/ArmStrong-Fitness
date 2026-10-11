@@ -1,6 +1,6 @@
 # Status — 2026-10-11
 
-## Current update: version 0.1.12 release preparation
+## Current update: version 0.1.12 published
 
 Administrator-only **Members → Add existing member** saves original joining,
 membership start/expiry dates, the actual agreed membership/admission fees,
@@ -42,15 +42,45 @@ checked native-only frontend and excluding smoke commands.
 Backend validation now refuses a full invoice linked to a paper membership even
 when it comes from an older client. Deploy this source with the client release
 to apply that protection to the hosted API; the existing schema-12 API accepts
-valid opening entries, but its old source lacks this added guard. The strengthened
+valid opening entries; deployment of the added guard remains unverified. The strengthened
 isolated live test passes: the attempted full invoice is refused with HTTP 409,
 all saved records and the operation ledger remain unchanged, and valid history
-still downloads exactly. Version 0.1.12 is being prepared for signed Windows
-and Arch Linux delivery; Windows CI includes its native/server contract check.
-The public release remains 0.1.11 until the new artifacts are verified.
-No real paper records were
-provided or entered. Physical Windows acceptance remains separate.
-See [entry guide](docs/EXISTING_MEMBERS.md).
+still downloads exactly.
+
+[Release 0.1.12](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.12)
+is public and selected as the latest updater release. Source tag commit:
+`49191600d3b21213f7a386c5ccdbc741cd7ef100`. Windows workflow `38153806683` passed 231 native tests
+(one existing ignored probe), the real Windows system HTTPS probe, 27 packaged
+Auth tests, all 88 server unit tests, native/server contracts including paper
+entry, and 25 adapters plus rendered interface/NFC feedback checks.
+
+Verified Windows installer:
+`Client/dist-windows/v0.1.12/ArmStrong.Fitness_0.1.12_x64-setup.exe`,
+224,920,578 bytes, SHA-256
+`54d9a7fd11dc67bb915552cb94e64c826ad62c929c527e49b116bb61e7e30931`.
+Verified Arch package:
+`Client/dist-linux/v0.1.12/armstrong-fitness-0.1.12-1-x86_64.pkg.tar.zst`,
+9,326,270 bytes, SHA-256
+`2ceb17a57e09e377ddbc893250eae56dfe40a8e22a2cb489b9bb87b2d14903d1`.
+Archive allowlists, exact package payloads, x64/static Windows runtime, embedded
+WebView2, Linux dependencies and the existing updater-key signature pass.
+The configured public updater manifest and full anonymous Windows/Arch/API-source
+downloads match the verified files and GitHub asset digests. Verification reports,
+checksums, the entry guide and the allowlisted API source are attached.
+
+The API archive contains 104 files from the release tag, 191,292 bytes, SHA-256
+`10b0232f3d5eba5c586447ff932af25f22ae3d39ed74675a0d8a907927327395`.
+Private env, credentials, certificates and databases are excluded. Render is
+still unconnected; hosted guard deployment is not verified. The public API
+remains healthy at schema 12 and accepts valid opening entries. Deploy this
+commit through the existing service's Manual Deploy action; a restart does not
+deploy new source. The release notes and server guide state this remaining step.
+
+No real paper records were provided or entered. Successful Administrator form
+interaction, physical Windows installation and actual NFC/printer operation
+remain acceptance checks. Previous release tags/artifacts and the protected
+production reset backup are preserved; this release does not reset gym data.
+See [entry guide](docs/EXISTING_MEMBERS.md) and [delivery](docs/DELIVERY.md).
 
 ## Current update: version 0.1.11 published
 

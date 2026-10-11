@@ -1,6 +1,34 @@
 # Render API hosting preparation
 
-## Recover the retained Staff transaction
+## Deploy the version 0.1.12 invoice guard — 2026-10-11
+
+Windows and Arch version 0.1.12 are public. The API source commit is
+`49191600d3b21213f7a386c5ccdbc741cd7ef100`, tagged `v0.1.12` and pushed to `main`.
+It adds validation that refuses a full invoice linked to a paper membership;
+original paid amounts remain audit history, and only unpaid opening dues and
+later actual collections synchronize. Native/server contracts and real isolated
+Auth/Postgres checks pass; all synthetic database writes roll back.
+
+In the existing service, select **Manual Deploy → Deploy latest commit** from
+the updated linked source and wait for a successful live deployment. Keep root
+directory `server`, existing restricted runtime credentials, verified TLS/secret
+certificate, build/start commands and automatic enrollment configuration.
+Paper entry needs no new migration; production migrations 1–11 are already
+applied. A service restart alone reuses its old source.
+
+The release's `armstrong-render-source.zip` contains 104 allowlisted files,
+191,292 bytes, SHA-256
+`10b0232f3d5eba5c586447ff932af25f22ae3d39ed74675a0d8a907927327395`.
+Its bytes match the source tag; private env, credentials, certificates and
+databases are excluded. The release includes `VERIFICATION-SERVER.json`.
+
+Render account access is still unconnected, so this session does not claim the
+guard is deployed. The public `/v2/health` responds with protocol 2/schema 12;
+health alone does not identify its commit. Verify the deployed commit through
+Render after connecting access. Upgrade all gym computers to enforce the native
+guard as well. The older preparation notes below are historical.
+
+## Recover the retained Staff transaction — historical 2026-10-08
 
 On 2026-10-08, GitHub main is still
 `6cb5aef06bdc9a36f53872ff638e9663156c9b6c`; its row contract does not contain

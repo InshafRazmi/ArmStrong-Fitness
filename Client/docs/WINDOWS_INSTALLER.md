@@ -8,8 +8,13 @@ local changes for real synchronization after reconnect.
 
 ## Current packaging milestone
 
-Signed Windows version [0.1.11](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.11)
-is published for the application updater. Valid Administrator sign-in approves
+Signed Windows version [0.1.12](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.12)
+is published for the application updater. Administrators can now enter paper
+members with original dates, agreed fees, prior payments and opening dues.
+Historical payments do not add new cash income. See [entry guide](EXISTING_MEMBERS.md).
+The client invoice guard is included; the hosted API guard still needs deployment
+through the unconnected Render account. No database migration is needed.
+Valid Administrator sign-in approves
 ordinary computers automatically. Production migration 11 is applied and
 the deployed API reports schema 12. The owner-approved production data reset is
 complete; reset-marked profiles are recovered during verified online sign-in,
@@ -157,10 +162,10 @@ checks the latest GitHub Release; updates are signature-verified, and staff
 choose when to install and restart. The updater replaces application files only;
 gym records remain in the separate app-data SQLite database.
 
-The configured endpoint returns HTTP 200 and the verified version-0.1.10 JSON,
+The configured endpoint returns HTTP 200 and the verified version-0.1.12 JSON,
 with the matching signed installer, `.sig`, `SHA256SUMS` and verification report.
 Updater-enabled older installations can open **Settings → Application
-updates → Check for updates → Install 0.1.10 and restart**. Previously enrolled
+updates → Check for updates → Install 0.1.12 and restart**. Previously enrolled
 computers also need the one-time production reset steps above; the updater alone
 preserves their old local database. The feed embeds the
 signature for that exact installer and uses the existing application public key.
@@ -186,7 +191,7 @@ This persistent backup survives clearing `/tmp`; do not commit or share the
 private key. Keep this key for future releases. It has no password, so
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` can remain unset.
 
-For future releases (the signing secret is already configured and `v0.1.10` is
+For future releases (the signing secret is already configured and `v0.1.12` is
 already published):
 
 1. Open [repository Actions secrets](https://github.com/InshafRazmi/ArmStrong-Fitness/settings/secrets/actions)
@@ -197,7 +202,7 @@ already published):
 2. Commit and push the prepared source changes. Before each release, select an
    unused semantic version and keep `Client/package.json`,
    `Client/src-tauri/Cargo.toml` and `Client/src-tauri/tauri.conf.json` consistent;
-   refresh their lock files. The current version is `0.1.10`.
+   refresh their lock files. The current version is `0.1.12`.
 3. Push the matching unused `v<version>` tag after committing the source. Keep
    existing release tags unchanged. The Windows workflow also accepts an
    existing `release_tag` for rebuilding with a corrected workflow; its tests

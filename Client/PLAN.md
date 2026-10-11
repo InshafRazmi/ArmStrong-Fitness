@@ -17,21 +17,21 @@ access. Verify fully paid/partial/unpaid records, later collection, rollback,
 restart, backup/restore and server compatibility before delivery. Paper records
 are not supplied; no actual member data is entered by this work.
 
-Implemented for version 0.1.12: the Administrator form, original-date registration,
-remaining-dues invoices, immutable paid history, duplicate-billing guards and
-schema-12 synchronization. Paid/partial/unpaid, rollback, expiry/role, replay,
-restart, backup/restore, two-computer native synchronization and real isolated
-Auth/Postgres checks pass. The new native/server contract is included in Windows
-CI. Linux webview/restart and unauthorized native entry checks pass. Backend
-validation also refuses an older client's full invoice for the paper period;
-deploy the updated API alongside the client release. The normal packaged-auth
-native build and strengthened live test pass, including rollback after an
-older-client duplicate invoice. The user requests completing publication of
-signed Windows and Arch 0.1.12 packages and deploying the API guard. Installer
-publication, interactive
-Administrator form entry and physical Windows acceptance remain separate.
-See [entry guide](docs/EXISTING_MEMBERS.md)
-and current STATUS.md.
+Completed: the Administrator form, original-date registration, remaining-dues
+invoices, immutable paid history, duplicate-billing guards and schema-12 sync.
+Paid/partial/unpaid, rollback, expiry/role, replay, restart, backup/restore,
+two-computer native sync and real isolated Auth/Postgres checks pass. Signed
+Windows and Arch 0.1.12 packages are public/latest. Windows CI passes all native,
+packaged Auth, API-contract and interface checks. Installer signatures, package
+payloads, the public updater and full anonymous downloads are verified.
+
+The updated API validation guard is published and passes the isolated live test,
+including rollback of an older client's duplicate invoice. Render deployment
+remains pending the unconnected account; the existing schema-12 API accepts
+valid entries, and upgraded clients enforce their native invoice guard.
+Successful Administrator form interaction and physical Windows/hardware
+acceptance remain separate. No real paper records were supplied or entered.
+See [entry guide](docs/EXISTING_MEMBERS.md) and current STATUS.md.
 
 ## Administrator sign-in on any computer — 2026-10-11
 
