@@ -5,11 +5,11 @@ compile_error!("Installer builds must not include UI smoke commands");
 compile_error!("Windows release builds require the packaged-auth feature");
 use armstrong_core::{
     AllocationInput, AttendanceInput, BackupEnvelope, BusinessRetryInput, CombinedPaymentInput,
-    ExpenseInput, ExpenseVoidInput, InvoiceInput, MemberConflictInput, MemberInput,
-    MemberRemovalInput, PaymentInput, PeriodInput, PlanInput, ProductInput, ProfileInput,
-    ReceivePaymentInput, RegisterMemberInput, RenewalInput, ReportRange, ReversalInput, SaleInput,
-    StaffAttendanceInput, StaffMemberInput, StaffPayoutInput, StaffRegisterInput,
-    StaffRemovalInput, StockInput, Store, TrainerInput, TrainingChargeInput,
+    ExistingMemberInput, ExpenseInput, ExpenseVoidInput, InvoiceInput, MemberConflictInput,
+    MemberInput, MemberRemovalInput, PaymentInput, PeriodInput, PlanInput, ProductInput,
+    ProfileInput, ReceivePaymentInput, RegisterMemberInput, RenewalInput, ReportRange,
+    ReversalInput, SaleInput, StaffAttendanceInput, StaffMemberInput, StaffPayoutInput,
+    StaffRegisterInput, StaffRemovalInput, StockInput, Store, TrainerInput, TrainingChargeInput,
 };
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{Manager, State};
@@ -155,6 +155,13 @@ fn save_plan(db: State<Database>, input: PlanInput) -> Result<(), String> {
 #[tauri::command]
 fn save_member(db: State<Database>, input: MemberInput) -> Result<(), String> {
     db.access(true)?.save_member(input)
+}
+#[tauri::command]
+fn register_existing_member(
+    db: State<Database>,
+    input: ExistingMemberInput,
+) -> Result<serde_json::Value, String> {
+    db.access(true)?.register_existing_member(input)
 }
 #[tauri::command]
 fn save_trainer(db: State<Database>, input: TrainerInput) -> Result<serde_json::Value, String> {
@@ -405,6 +412,7 @@ fn main() {
         receive_combined_payment,
         pay_staff,
         register_member,
+        register_existing_member,
         add_membership_period,
         save_gym_profile,
         record_attendance,
@@ -456,6 +464,7 @@ fn main() {
             receive_combined_payment,
             pay_staff,
             register_member,
+            register_existing_member,
             add_membership_period,
             save_gym_profile,
             record_attendance,

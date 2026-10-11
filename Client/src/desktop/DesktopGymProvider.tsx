@@ -119,6 +119,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
         await refresh()
       },
       snapshot: native, error, refresh,
+      registerExistingMember: input => commit(() => api.registerExistingMember(input), 'Existing member saved. Only remaining dues were carried forward.'),
       previewBusinessRetry: api.previewBusinessRetry,
       retryBusinessTransaction: input => commit(() => api.retryBusinessTransaction(input), 'Original transaction queued for another server check.'),
       recoverInitialGymProfile: async input => {

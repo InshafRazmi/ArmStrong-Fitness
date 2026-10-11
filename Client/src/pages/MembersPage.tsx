@@ -7,6 +7,7 @@ import { desktopMembers } from '../desktop/adapter';
 import { MemberRemovalDialog } from '../desktop/MemberRemovalDialog';
 import { MembershipDatesModal } from '../desktop/MembershipDatesModal';
 import { DesktopPaymentsPage } from "../desktop/DesktopPaymentsPage";
+import { ExistingMemberDialog } from '../desktop/ExistingMemberDialog';
 import { displayDate, money } from "../utils/format";
 import { colomboToday, membershipDaysRemaining, membershipEndDate } from '../utils/membership';
 
@@ -39,6 +40,7 @@ function RemainingDays({ member, today }: { member: Member; today: string }) {
 export function MembersPage() {
        const [receiveFor, setReceiveFor] = useState<string | null>(null);
        const [receiveNow, setReceiveNow] = useState(false);
+       const [addingExisting, setAddingExisting] = useState(false);
        const { data, addMember, updateMember, notify, desktop } = useGym();
        const [browserToday, setBrowserToday] = useState(colomboToday);
        const today = desktop?.snapshot?.today ?? browserToday;
@@ -170,6 +172,7 @@ export function MembersPage() {
                      />
                      {desktop && !desktop.snapshot!.removalAuthorization.allowed && <p className="form-note">{desktop.snapshot!.removalAuthorization.reason}</p>}
                      <div className="toolbar">
+                            {desktop && <button className="secondary" disabled={!desktop.snapshot!.removalAuthorization.allowed} onClick={() => setAddingExisting(true)}>Add existing member</button>}
                             {desktop && desktop.snapshot!.members.some(member => !member.active) && <button className="secondary" onClick={() => setShowHistory(!showHistory)}>{showHistory ? 'Show current members' : 'Show past members'}</button>}
                             <label className="search grow">
                                    <Icon name="search" size={17} />
@@ -439,6 +442,7 @@ export function MembersPage() {
                             </Modal>
                      )}
                      {periodMember && desktop?.snapshot && <MembershipDatesModal member={periodMember} onClose={() => setPeriodMember(null)} />}
+                     {addingExisting && desktop?.snapshot && <ExistingMemberDialog onClose={() => setAddingExisting(false)} />}
               </>
        );
 }

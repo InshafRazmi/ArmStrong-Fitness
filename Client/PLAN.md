@@ -1,5 +1,38 @@
 # Core release plan
 
+## Existing members from paper records — 2026-10-11
+
+The owner has around 20 existing members, including paid admission/membership
+fees and unpaid dues. Add an Administrator-only Existing member form with the
+original joining and membership dates, actual agreed fees and amounts already
+paid. Preserve paper-book references and paid amounts in immutable audit history;
+create opening invoices for unpaid amounts only. These prior payments must not
+create cash receipts, income or trainer earnings. Later real collections use
+normal receipts and reduce the opening dues. Keep current registration unchanged.
+
+Use the existing schema-12 member/period/invoice/audit sync contract. Save the
+entire entry, opening invoices, audit and idempotency receipt atomically. Validate
+dates, money, reviewed plan version, duplicate records and native Administrator
+access. Verify fully paid/partial/unpaid records, later collection, rollback,
+restart, backup/restore and server compatibility before delivery. Paper records
+are not supplied; no actual member data is entered by this work.
+
+Implemented for version 0.1.12: the Administrator form, original-date registration,
+remaining-dues invoices, immutable paid history, duplicate-billing guards and
+schema-12 synchronization. Paid/partial/unpaid, rollback, expiry/role, replay,
+restart, backup/restore, two-computer native synchronization and real isolated
+Auth/Postgres checks pass. The new native/server contract is included in Windows
+CI. Linux webview/restart and unauthorized native entry checks pass. Backend
+validation also refuses an older client's full invoice for the paper period;
+deploy the updated API alongside the client release. The normal packaged-auth
+native build and strengthened live test pass, including rollback after an
+older-client duplicate invoice. The user requests completing publication of
+signed Windows and Arch 0.1.12 packages and deploying the API guard. Installer
+publication, interactive
+Administrator form entry and physical Windows acceptance remain separate.
+See [entry guide](docs/EXISTING_MEMBERS.md)
+and current STATUS.md.
+
 ## Administrator sign-in on any computer — 2026-10-11
 
 The owner confirms that valid Administrator credentials must approve the current

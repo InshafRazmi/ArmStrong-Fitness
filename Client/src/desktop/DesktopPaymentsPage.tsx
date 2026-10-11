@@ -87,7 +87,7 @@ export function DesktopPaymentsPage({ receiveFor, onClose }: { receiveFor?: stri
   const capture = base ?? native
   const invoices = outstandingInvoices(capture, form.memberId)
   const payments = capture.payments.filter(payment => payment.memberId === form.memberId && payment.unallocatedMinor > 0)
-  const periods = capture.periods.filter(period => period.memberId === form.memberId && period.priceMinor > 0 && !capture.invoices.some(invoice => invoice.membershipPeriodId === period.id))
+  const periods = capture.periods.filter(period => period.memberId === form.memberId && period.priceMinor > 0 && !capture.invoices.some(invoice => invoice.membershipPeriodId === period.id) && !capture.existingMembers?.some(entry => entry.membershipPeriodId === period.id))
   const plan = capture.plans.find(plan => plan.id === form.planId)
   const latest = capture.periods.filter(period => period.memberId === form.memberId).sort((a,b) => b.endsOn.localeCompare(a.endsOn) || b.id.localeCompare(a.id))[0]
   const original = capture.payments.find(payment => payment.id === form.paymentId)

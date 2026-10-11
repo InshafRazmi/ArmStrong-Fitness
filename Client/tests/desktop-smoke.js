@@ -229,6 +229,14 @@
     const removalBefore = await state();
     assert(removalBefore.removalAuthorization.allowed === false, 'local operator never receives removal privilege');
     const protectedMember = removalBefore.members[0];
+    await click('Members');
+    assert(button('Add existing member')?.disabled, 'paper entry is locked for the unauthenticated local operator');
+    const paperDenied = await window.__TAURI__.core.invoke('register_existing_member', {input:{
+      requestId:crypto.randomUUID(),name:'Unauthorized paper record',gender:'Male',phone:'0770000000',email:'',nfcId:'',
+      joinedOn:'2024-01-15',planId:null,planVersion:null,startsOn:null,endsOn:null,
+      membershipFeeMinor:0,membershipPaidMinor:0,admissionFeeMinor:150000,admissionPaidMinor:0,reference:'Synthetic denial',
+    }}).then(()=>false,error=>String(error).includes('active Administrator'));
+    assert(paperDenied, 'native paper entry cannot bypass Administrator authorization');
     await click('Members'); assert(!button('Archive / Deactivate') && !button('Show archived members'),'member archive controls removed'); await click('Delete permanently');
     assert(button('Confirm permanent deletion').disabled && document.querySelector('input[type="checkbox"][required]'), 'archive confirmation present and unauthorized save locked');
     const confirmBox=document.querySelector('.confirmation-choice input').getBoundingClientRect();

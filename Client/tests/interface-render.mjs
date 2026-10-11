@@ -57,6 +57,20 @@ try {
     if (page.name === 'Memberships') assert.ok(markup.includes('SQLite plan') && markup.includes('6,000.5') && markup.includes('Add plan'))
     console.log(`PASS rendered navigation route: ${page.name}`)
   }
+  const { ExistingMemberDialog } = await server.ssrLoadModule('/src/desktop/ExistingMemberDialog.tsx')
+  const { MembershipDatesModal } = await server.ssrLoadModule('/src/desktop/MembershipDatesModal.tsx')
+  const renderPaperForm = context => renderToStaticMarkup(h(GymContext.Provider, {value: context}, h(ExistingMemberDialog, {onClose: unexpected})))
+  const lockedPaperForm = renderPaperForm(value)
+  assert.ok(lockedPaperForm.includes('<fieldset class="foundation-fields" disabled="">') && lockedPaperForm.includes('An active Administrator must sign in'))
+  const paper = {formatVersion:1,memberId:native.members[0].id,joinedOn:'2024-01-15',membershipPeriodId:native.periods[0].id,startsOn:'2026-10-01',endsOn:'2026-10-31',membershipFeeMinor:500050,membershipPaidMinor:300025,admissionFeeMinor:150000,admissionPaidMinor:150000,membershipDueMinor:200025,admissionDueMinor:0,openingDueMinor:200025,invoiceIds:[],reference:'Book 1, page 12',recordedOn:'2026-10-03'}
+  const paperSnapshot = {...native,existingMembers:[paper],removalAuthorization:{allowed:true,userId:'verified-admin',user:'Administrator',reason:''}}
+  const paperValue = {...value,desktop:{...value.desktop,snapshot:paperSnapshot},data:desktopData(paperSnapshot)}
+  const paperForm = renderPaperForm(paperValue)
+  for (const text of ['Original joining date','Membership package','Admission fee agreed','Admission already paid','Book page or receipt reference','Already-paid amounts are saved as paper history','Save existing member']) assert.ok(paperForm.includes(text))
+  assert.ok(!paperForm.includes('<fieldset class="foundation-fields" disabled="">'), 'verified Administrator can use the paper form')
+  const paperHistory = renderToStaticMarkup(h(GymContext.Provider,{value:paperValue},h(MembershipDatesModal,{member:desktopMembers(paperSnapshot)[0],onClose:unexpected})))
+  for (const text of ['Paper records','Book 1, page 12','3,000.25','1,500','2,000.25','Current dues include later payments']) assert.ok(paperHistory.includes(text), text+' retained in visible paper history')
+  console.log('PASS Administrator-only paper entry and retained original paid history')
   for (const tab of ['Gym profile', 'Users & roles', 'NFC reader', 'Receipt printing', 'Backup & restore', 'Server synchronization', 'Application updates']) {
     const markup = renderToStaticMarkup(h(GymContext.Provider, { value }, h(DesktopSettingsPanel, { tab })))
     assert.ok(!markup.includes('>Ready<') && !markup.includes('>Active<'), tab+' no fake capability labels')

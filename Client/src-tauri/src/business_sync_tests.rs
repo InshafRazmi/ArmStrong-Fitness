@@ -1143,6 +1143,170 @@ fn business_all_modules_download_exact_receipts_ledgers_and_audit_without_granti
 }
 
 #[test]
+fn paper_paid_history_opening_dues_and_double_invoice_guard_survive_another_computer() {
+    let subject = id();
+    let gym = id();
+    let mut writer = Fixture::new(&subject, &gym, true);
+    writer
+        .store
+        .save_plan(PlanInput {
+            id: None,
+            version: None,
+            name: "Monthly paper package".into(),
+            duration_months: 1,
+            price_minor: 600000,
+            active: true,
+        })
+        .unwrap();
+    let plan = writer.store.snapshot().unwrap()["plans"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let paper = writer
+        .store
+        .register_existing_member(ExistingMemberInput {
+            request_id: id(),
+            name: "Shared paper member".into(),
+            gender: "Female".into(),
+            phone: "0771234567".into(),
+            email: "".into(),
+            nfc_id: "PAPER-CARD".into(),
+            joined_on: "2024-01-15".into(),
+            plan_id: Some(plan),
+            plan_version: Some(1),
+            starts_on: Some("2026-10-01".into()),
+            ends_on: Some("2026-10-31".into()),
+            membership_fee_minor: 500050,
+            membership_paid_minor: 300025,
+            admission_fee_minor: 150000,
+            admission_paid_minor: 150000,
+            reference: "Book 1, page 12".into(),
+        })
+        .unwrap();
+    let mut cloud = Mock::for_store(&writer.store, &subject, &gym);
+    assert!(matches!(
+        writer
+            .store
+            .run_business_sync(
+                &mut cloud,
+                Utc::now(),
+                Limits {
+                    pushes: 100,
+                    pages: 100
+                }
+            )
+            .unwrap(),
+        Run::Complete { .. }
+    ));
+    let mut reader = Fixture::new(&subject, &gym, true);
+    let mut download = Mock::for_store(&reader.store, &subject, &gym);
+    download.changes = cloud.changes;
+    assert!(matches!(
+        reader
+            .store
+            .run_business_sync(
+                &mut download,
+                Utc::now(),
+                Limits {
+                    pushes: 100,
+                    pages: 100
+                }
+            )
+            .unwrap(),
+        Run::Yielded { .. }
+    ));
+    let before = reader.store.snapshot().unwrap();
+    let original = writer.store.snapshot().unwrap();
+    for field in [
+        "members",
+        "periods",
+        "existingMembers",
+        "financialAccounts",
+        "invoices",
+        "payments",
+    ] {
+        assert_eq!(
+            before[field], original[field],
+            "{field} downloads without inventing cash"
+        );
+    }
+    let invoice = InvoiceInput {
+        request_id: id(),
+        member_id: paper["id"].as_str().unwrap().into(),
+        membership_period_id: Some(paper["membershipPeriodId"].as_str().unwrap().into()),
+        description: "Accidental full invoice on sharing computer".into(),
+        amount_minor: 500050,
+    };
+    assert!(reader
+        .store
+        .create_invoice(invoice)
+        .unwrap_err()
+        .contains("already carried forward"));
+    assert_eq!(reader.store.snapshot().unwrap(), before);
+    reader
+        .store
+        .receive_combined_payment(CombinedPaymentInput {
+            payment: ReceivePaymentInput {
+                request_id: id(),
+                member_id: paper["id"].as_str().unwrap().into(),
+                invoice_id: None,
+                amount_minor: 100025,
+                method: "Cash".into(),
+            },
+            invoice_ids: before["invoices"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|invoice| invoice["id"].as_str().unwrap().into())
+                .collect(),
+        })
+        .unwrap();
+    assert!(matches!(
+        reader
+            .store
+            .run_business_sync(
+                &mut download,
+                Utc::now(),
+                Limits {
+                    pushes: 100,
+                    pages: 100
+                }
+            )
+            .unwrap(),
+        Run::Complete { .. }
+    ));
+    cloud.changes = download.changes;
+    assert!(matches!(
+        writer
+            .store
+            .run_business_sync(
+                &mut cloud,
+                Utc::now(),
+                Limits {
+                    pushes: 100,
+                    pages: 100
+                }
+            )
+            .unwrap(),
+        Run::Complete { .. }
+    ));
+    let after = writer.store.snapshot().unwrap();
+    assert_eq!(after["existingMembers"], before["existingMembers"]);
+    assert_eq!(after["financialAccounts"][0]["outstandingMinor"], 100000);
+    assert_eq!(after["payments"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        writer
+            .store
+            .report_summary(ReportRange {
+                from_on: None,
+                to_on: None
+            })
+            .unwrap()["incomeMinor"],
+        100025
+    );
+}
+
+#[test]
 fn shared_permanent_removal_preserves_billing_and_attendance_on_another_device() {
     let subject = id();
     let gym = id();

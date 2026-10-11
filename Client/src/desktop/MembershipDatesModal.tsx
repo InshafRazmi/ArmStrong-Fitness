@@ -13,6 +13,7 @@ export function MembershipDatesModal({ member, onClose }: { member: Member; onCl
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const periods = native.periods.filter(period => period.memberId === member.id)
+  const paper = native.existingMembers?.find(entry => entry.memberId === member.id)
   async function save(event: React.FormEvent) {
     event.preventDefault()
     if (busy || member.active === false) return
@@ -22,6 +23,13 @@ export function MembershipDatesModal({ member, onClose }: { member: Member; onCl
     finally { setBusy(false) }
   }
   return <Modal title={`Membership dates — ${member.name}`} onClose={() => { if (!busy) onClose() }}>
+    {paper && <div className="desktop-history"><h3>Paper records</h3>
+      <p>Joined {displayDate(paper.joinedOn)} · Entered {displayDate(paper.recordedOn)}{paper.reference && ` · ${paper.reference}`}</p>
+      <table><thead><tr><th>Fee</th><th>Agreed</th><th>Already paid</th><th>Opening due</th></tr></thead><tbody>
+        <tr><td>Membership</td><td>{money(paper.membershipFeeMinor / 100)}</td><td>{money(paper.membershipPaidMinor / 100)}</td><td>{money(paper.membershipDueMinor / 100)}</td></tr>
+        <tr><td>Admission</td><td>{money(paper.admissionFeeMinor / 100)}</td><td>{money(paper.admissionPaidMinor / 100)}</td><td>{money(paper.admissionDueMinor / 100)}</td></tr>
+      </tbody></table><p className="form-note">Balances when entered. Current dues include later payments and are shown in Members and Payments.</p>
+    </div>}
     <form className="modal-form" onSubmit={event => void save(event)}><fieldset className="foundation-fields" disabled={busy || !plans.length || member.active === false}>
       <label><span>Plan</span><select value={form.planId} onChange={event => setForm({ ...form, planId: event.target.value })}>{plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · {money(plan.priceMinor / 100)}</option>)}</select></label>
       <label><span>Start date</span><input type="date" required min="1900-01-01" max="2200-12-31" value={form.startsOn} onChange={event => setForm({ ...form, startsOn: event.target.value })}/></label>

@@ -127,6 +127,11 @@ export function validateState(s: State) {
   for (const r of rows('member_deletions')) if(need('members',r.id).archived_at===null || cards.some(c=>c.member_id===r.id)) conflict('deleted_member_still_active');
   for (const r of rows('staff_deletions')) if(need('trainers',r.id).active!==0 || staffCards.some(c=>c.trainer_id===r.id) || rows('member_trainers').some(a=>a.trainer_id===r.id)) conflict('deleted_staff_still_active');
   const periods = rows('membership_periods');
+  const paperPeriods = new Set(rows('audit')
+    .filter(row => row.entity === 'existing_member' && row.action === 'create existing_member')
+    .map(row => json(row.after_json))
+    .filter(entry => entry?.formatVersion === 1 && typeof entry.membershipPeriodId === 'string')
+    .map(entry => entry.membershipPeriodId));
   for (const member of new Set(periods.map(p => p.member_id))) {
     const ordered = periods.filter(p => p.member_id === member).sort((a, b) => String(a.starts_on).localeCompare(String(b.starts_on)));
     for (let i = 0; i < ordered.length; i++) if (String(ordered[i].ends_on) < String(ordered[i].starts_on) || (i && String(ordered[i - 1].ends_on) >= String(ordered[i].starts_on))) conflict('membership_overlap');
@@ -151,7 +156,11 @@ export function validateState(s: State) {
   for (const i of rows('invoices')) {
     need('invoice_details', i.id);
     if (sum(effective.filter(a => a.invoice_id === i.id).map(a => Number(a.amount_minor))) > Number(i.amount_minor)) conflict('invoice_overallocated');
-    if (i.membership_period_id !== null) { const p = need('membership_periods', i.membership_period_id); if (p.member_id !== i.member_id || i.sale_id !== null || p.price_minor !== i.amount_minor) conflict('invoice_membership_conflict'); }
+    if (i.membership_period_id !== null) {
+      if (paperPeriods.has(i.membership_period_id)) conflict('paper_membership_already_carried_forward');
+      const p = need('membership_periods', i.membership_period_id);
+      if (p.member_id !== i.member_id || i.sale_id !== null || p.price_minor !== i.amount_minor) conflict('invoice_membership_conflict');
+    }
   }
   for (const p of payments) {
     const receipt = need('payment_receipts', p.id), v = json(receipt.snapshot_json);

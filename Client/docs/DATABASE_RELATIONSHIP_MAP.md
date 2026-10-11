@@ -2,6 +2,28 @@
 
 Audit date: 2026-10-03. This file was created **before application/schema changes** from the actual code. The baseline and implementation target are distinguished below. This is a local persistence contract; it does not approve a synchronization topology, admission policy or authentication design.
 
+## Existing members and opening dues — 2026-10-11
+
+Reuse schema 12 without changing native/server table contracts. An authenticated
+Administrator creates an original-date member and optional explicit membership
+period. The period snapshots the actual paper-record fee, which may differ from
+the current package price. Immutable `audit` records with entity `existing_member`
+retain format version, joining/membership dates, admission/membership fees,
+amounts paid before entry, opening invoice IDs and paper-book reference.
+
+Only remaining admission/membership dues become standard general member invoices;
+their descriptions identify carried-forward paper balances. They are not linked
+to a membership period, because their amount is the remaining balance rather than
+the period's complete price. No past payment, allocation, cash receipt or training
+charge is invented. Later actual payment allocations reduce these invoices and
+appear in income on the real collection date. Memberships entered from paper
+records cannot be invoiced again through the membership-period invoice command.
+Updated server state validation also refuses linked full invoices for periods
+identified by their immutable paper-entry audit, protecting against older clients
+once the API source is deployed. The native/server schema stays at version 12.
+Existing audit, backup and authenticated business sync retain the full entry;
+derived `existingMembers` snapshots display its original paid history.
+
 ## Backend typing continuation — 2026-10-04
 
 Latest setup continuation adds only server configuration/probe/file-provisioning

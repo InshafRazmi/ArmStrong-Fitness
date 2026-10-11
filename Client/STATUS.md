@@ -1,5 +1,57 @@
 # Status — 2026-10-11
 
+## Current update: version 0.1.12 release preparation
+
+Administrator-only **Members → Add existing member** saves original joining,
+membership start/expiry dates, the actual agreed membership/admission fees,
+amounts paid before entry and an optional paper-book reference. A single SQLite
+transaction saves identity, gender/card history, period, remaining-balance
+invoices, immutable audit, idempotency receipt and the frozen sync request.
+Already-paid fees create no payment, allocation, cash receipt, income or trainer
+earnings. Later real collections use normal Receive/payment receipts and reduce
+the opening dues. Paper history is visible under Membership dates; Members and
+Payments show current balances. Native and UI guards prevent a second full
+membership invoice for the imported period.
+
+Uses the existing schema-12 native/server contract without a migration or
+production data changes. Current registration remains available. Native checks
+cover paid/partial/unpaid fees, dates and stale packages, Administrator/expiry/
+nonce checks before replay, duplicate records/cards, late transaction failure,
+restart and validated backup/restore. A native sync test downloads exact paper
+history to another SQLite database, blocks duplicate billing there, then collects
+an opening due on that computer and downloads the collection back.
+
+Checks: 237 native library tests pass, three existing environment probes ignored;
+strict library/test Clippy and Rust formatting pass. Browser and packaged desktop
+frontend builds, all 25 adapter tests, rendered interface/paper-history checks and
+NFC feedback tests pass. Backend strict typing and 87 unit tests pass, one existing
+sandbox CLI skip. The native paper-entry contract test passes. Real isolated
+Supabase Auth/PostgreSQL accepts all native transactions and exact retries,
+retains original amounts/reference, counts only the later collection as cash,
+downloads every saved record to a second device, and refuses demoted roles and
+foreign gyms. All synthetic database writes roll back.
+
+Native Linux webview and separate process-restart checks pass, including the
+disabled paper-entry control and native Administrator refusal without any saved
+records. Administrator saves pass core/storage tests; interactive successful
+form-entry acceptance remains open. Host renderer/
+audio diagnostics did not prevent either explicit smoke success result. The
+normal packaged-auth desktop build passes after smoke verification, using the
+checked native-only frontend and excluding smoke commands.
+
+Backend validation now refuses a full invoice linked to a paper membership even
+when it comes from an older client. Deploy this source with the client release
+to apply that protection to the hosted API; the existing schema-12 API accepts
+valid opening entries, but its old source lacks this added guard. The strengthened
+isolated live test passes: the attempted full invoice is refused with HTTP 409,
+all saved records and the operation ledger remain unchanged, and valid history
+still downloads exactly. Version 0.1.12 is being prepared for signed Windows
+and Arch Linux delivery; Windows CI includes its native/server contract check.
+The public release remains 0.1.11 until the new artifacts are verified.
+No real paper records were
+provided or entered. Physical Windows acceptance remains separate.
+See [entry guide](docs/EXISTING_MEMBERS.md).
+
 ## Current update: version 0.1.11 published
 
 Valid Administrator sign-in approves ordinary computers with correct device

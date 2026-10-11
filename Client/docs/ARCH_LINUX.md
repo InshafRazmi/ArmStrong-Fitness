@@ -1,6 +1,13 @@
 # Arch Linux x86_64 desktop
 
-Version 0.1.11 lets valid Administrator sign-in approve the current computer.
+Version 0.1.12 adds Administrator-only **Members → Add existing member** for
+paper records. It preserves original dates, agreed fees and past payments,
+creating opening invoices only for unpaid balances. Past payments do not add
+new cash income. See [existing-member entry](EXISTING_MEMBERS.md). Deploy the
+updated schema-12 API to prevent older clients from billing a paper period twice;
+no database migration is needed for this feature.
+
+Valid Administrator sign-in approves the current computer.
 Profiles marked by the approved production reset recover automatically after a
 validated durable local backup, using a fresh device identity. Shared data
 requires server migration 11 and the schema-12 API. See
@@ -18,7 +25,7 @@ libraries must be kept together; this build used glibc 2.44 and WebKitGTK 4.1.
 
 ```sh
 sudo pacman -Syu
-sudo pacman -U ./armstrong-fitness-0.1.11-1-x86_64.pkg.tar.zst
+sudo pacman -U ./armstrong-fitness-0.1.12-1-x86_64.pkg.tar.zst
 armstrong-fitness
 ```
 

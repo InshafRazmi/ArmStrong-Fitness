@@ -40,7 +40,17 @@ export interface StaffPayoutInput { requestId: string; trainerId: string; traine
 export interface StaffRegisterInput { gender?: import("../types/domain").Gender | null; member: RegisterMemberInput; trainerId: string | null; trainerVersion: number | null }
 export interface StaffMemberInput { gender?: import("../types/domain").Gender | null; genderVersion?: number | null; member: MemberInput; trainerId: string | null; trainerVersion: number | null; assignmentVersion: number | null }
 export interface CombinedPaymentInput { payment: ReceivePaymentInput; invoiceIds: string[] }
-export interface Snapshot { staffAttendance?: NativeStaffAttendance[]; trainers: Trainer[]; memberTrainers: MemberTrainer[]; trainingCharges: TrainingCharge[]; staffPayouts: StaffPayout[]; staffTrainingAllocations: {id: string; trainerId: string; amountMinor: number}[]; businessSync?: BusinessSyncStatus; memberSync?: MemberSyncStatus; removalAuthorization: RemovalAuthorization; invoices: NativeInvoice[]; allocations: NativeAllocation[]; financialAccounts: FinancialAccount[]; plans: Plan[]; members: Member[]; periods: Period[]; pending: number; auditCount: number; today: string; profile: Profile; attendance: NativeAttendance[]; payments: NativePayment[]; products: NativeProduct[]; sales: NativeSale[]; expenses: NativeExpense[]; audit: NativeAudit[]; users: NativeUser[]; restoreRequiresReconciliation: boolean }
+export interface ExistingMemberInput {
+  requestId: string; name: string; gender: 'Male' | 'Female'; phone: string; email: string; nfcId: string; joinedOn: string;
+  planId: string | null; planVersion: number | null; startsOn: string | null; endsOn: string | null;
+  membershipFeeMinor: number; membershipPaidMinor: number; admissionFeeMinor: number; admissionPaidMinor: number; reference: string;
+}
+export interface ExistingMemberRecord {
+  formatVersion: 1; memberId: string; joinedOn: string; membershipPeriodId: string | null; startsOn: string | null; endsOn: string | null;
+  membershipFeeMinor: number; membershipPaidMinor: number; admissionFeeMinor: number; admissionPaidMinor: number;
+  membershipDueMinor: number; admissionDueMinor: number; openingDueMinor: number; invoiceIds: string[]; reference: string; recordedOn: string;
+}
+export interface Snapshot { existingMembers?: ExistingMemberRecord[]; staffAttendance?: NativeStaffAttendance[]; trainers: Trainer[]; memberTrainers: MemberTrainer[]; trainingCharges: TrainingCharge[]; staffPayouts: StaffPayout[]; staffTrainingAllocations: {id: string; trainerId: string; amountMinor: number}[]; businessSync?: BusinessSyncStatus; memberSync?: MemberSyncStatus; removalAuthorization: RemovalAuthorization; invoices: NativeInvoice[]; allocations: NativeAllocation[]; financialAccounts: FinancialAccount[]; plans: Plan[]; members: Member[]; periods: Period[]; pending: number; auditCount: number; today: string; profile: Profile; attendance: NativeAttendance[]; payments: NativePayment[]; products: NativeProduct[]; sales: NativeSale[]; expenses: NativeExpense[]; audit: NativeAudit[]; users: NativeUser[]; restoreRequiresReconciliation: boolean }
 export type PlanInput = Omit<Plan, 'id' | 'version' | 'activeMembers'> & { id?: string; version?: number }
 export type MemberInput = Pick<Member, 'name' | 'phone' | 'email' | 'nfcId'> & { id?: string; version?: number }
 export interface RegisterMemberInput extends Pick<Member, 'name' | 'phone' | 'email' | 'nfcId'> { expectedAdmissionMinor?: number; requestId: string; planId: string | null; planVersion: number | null; startsOn: string | null }
@@ -65,7 +75,7 @@ function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> 
 }
 export function requireSnapshot(value: Snapshot): Snapshot {
   const arrays = ['members', 'plans', 'periods', 'attendance', 'payments', 'products', 'sales', 'expenses', 'audit', 'users', 'invoices', 'allocations', 'financialAccounts', 'trainers', 'memberTrainers', 'trainingCharges', 'staffPayouts', 'staffTrainingAllocations'] as const
-  if (!value || !value.removalAuthorization || typeof value.removalAuthorization.allowed !== 'boolean' || arrays.some(key => !Array.isArray(value[key])) || value.members.some(member => typeof member.active !== 'boolean') || !value.profile || !Number.isInteger(value.profile.version) || !Number.isInteger(value.pending)) throw new Error('Desktop storage returned an incompatible snapshot. Rebuild/relaunch the app; no demo data was substituted.')
+  if (!value || !value.removalAuthorization || typeof value.removalAuthorization.allowed !== 'boolean' || arrays.some(key => !Array.isArray(value[key])) || (value.existingMembers !== undefined && !Array.isArray(value.existingMembers)) || value.members.some(member => typeof member.active !== 'boolean') || !value.profile || !Number.isInteger(value.profile.version) || !Number.isInteger(value.pending)) throw new Error('Desktop storage returned an incompatible snapshot. Rebuild/relaunch the app; no demo data was substituted.')
   return value
 }
 export const snapshot = async () => requireSnapshot(await invoke<Snapshot>('foundation_snapshot'))
@@ -80,6 +90,7 @@ export const synchronizeMembers = () => invoke<MemberSyncOutcome>('synchronize_m
 export const savePlan = (input: PlanInput) => invoke<void>('save_plan', { input })
 export const saveMember = (input: MemberInput) => invoke<void>('save_member', { input })
 export const registerMember = (input: RegisterMemberInput) => invoke<WriteOutcome>('register_member', { input })
+export const registerExistingMember = (input: ExistingMemberInput) => invoke<WriteOutcome>('register_existing_member', { input })
 export const addPeriod = (input: PeriodInput) => invoke<void>('add_membership_period', { input })
 export const saveProfile = (input: Profile) => invoke<WriteOutcome>('save_gym_profile', { input })
 export const saveProduct = (input: ProductInput) => invoke<WriteOutcome>('save_product', { input })

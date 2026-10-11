@@ -4,6 +4,7 @@ import type { MemberRemovalInput, ExpenseVoidInput, AllocationInput, InvoiceInpu
 export type NewMember = {gender?: import("../types/domain").Gender;trainerId?: string | null; trainerVersion?: number | null} & Pick<Member, 'name' | 'phone' | 'email' | 'plan' | 'expiry' | 'nfcId'> & import('../desktop/api').RegisterMemberInput
 type WriteResult = void | Promise<void>
 export interface DesktopData {
+  registerExistingMember: (input: import('../desktop/api').ExistingMemberInput) => Promise<void>
   previewBusinessRetry: (batchId: string) => Promise<import('../desktop/api').BusinessRetryPreview>
   retryBusinessTransaction: (input: {requestId: string;batchId: string;fingerprint: string}) => Promise<void>
   recoverInitialGymProfile: (input: import('../desktop/api').InitialProfileRecoveryInput) => Promise<void>

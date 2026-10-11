@@ -36,8 +36,10 @@ mod offline_access;
 pub use native_credentials::DeviceApproval;
 mod removal;
 pub use removal::{ExpenseVoidInput, MemberRemovalInput, StaffRemovalInput};
+mod existing_members;
 mod operations;
 mod registration;
+pub use existing_members::ExistingMemberInput;
 pub use finance::{
     AllocationInput, InvoiceInput, ReceivePaymentInput, RenewalInput, ReversalInput,
 };
@@ -333,6 +335,13 @@ impl Store {
     }
 }
 fn save_member_on(tx: &rusqlite::Transaction<'_>, input: MemberInput) -> Result<String> {
+    save_member_on_date(tx, input, None)
+}
+fn save_member_on_date(
+    tx: &rusqlite::Transaction<'_>,
+    input: MemberInput,
+    original_joined_on: Option<&str>,
+) -> Result<String> {
     let name = required(&input.name, "Name", 120)?;
     let phone = required(&input.phone, "Phone", 40)?;
     let email = input.email.trim();
@@ -382,7 +391,7 @@ fn save_member_on(tx: &rusqlite::Transaction<'_>, input: MemberInput) -> Result<
                     phone,
                     email,
                     nfc,
-                    business_date(Utc::now())
+                    original_joined_on.map(str::to_owned).unwrap_or_else(|| business_date(Utc::now()))
                 ],
             )
             .map_err(db_error)?;
@@ -527,6 +536,7 @@ fn snapshot_on(conn: &Connection) -> Result<Value> {
     let mut result = json!({"plans":plans,"members":members,"periods":periods,"pending":pending,"auditCount":audits,"today":today});
     operations::append_snapshot(conn, &mut result)?;
     finance::append_snapshot(conn, &mut result)?;
+    existing_members::append_snapshot(conn, &mut result)?;
     staff_training::append_snapshot(conn, &mut result)?;
     removal::append_snapshot(conn, &mut result)?;
     attendance_profiles::append_snapshot(conn, &mut result)?;

@@ -70,6 +70,9 @@ pub(super) fn insert_invoice(tx: &Transaction<'_>, input: &InvoiceInput) -> Resu
     let description = required(&input.description, "Invoice description", 254)?;
     let name = member_name(tx, &input.member_id)?;
     if let Some(period) = &input.membership_period_id {
+        if existing_members::is_existing_period(tx, period)? {
+            return Err("This membership was entered from paper records. Its remaining dues are already carried forward; use the saved opening invoices.".into());
+        }
         let saved: Option<(String, i64)> = tx
             .query_row(
                 "SELECT member_id,price_minor FROM membership_periods WHERE id=?1",
