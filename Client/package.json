@@ -1,10 +1,11 @@
 {
   "name": "armstrong-gym-ui",
   "private": true,
-  "version": "0.1.12",
+  "version": "0.1.13",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "feedback:preview": "vite --mode feedback --host 127.0.0.1 --port 4174 --strictPort",
     "build": "tsc -b && vite build",
     "build:desktop": "tsc -b && vite build --mode desktop && node scripts/check-packaged-frontend.mjs",
     "preview": "vite preview",
@@ -15,7 +16,7 @@
     "desktop:windows:build": "node scripts/windows-installer.mjs",
     "desktop:arch:build": "node scripts/arch-package.mjs",
     "test:desktop": "node tests/desktop-smoke.mjs",
-    "test:ui": "node tests/desktop-adapter.test.mjs && node tests/interface-render.mjs && node tests/nfc-feedback.test.mjs"
+    "test:ui": "node tests/desktop-adapter.test.mjs && node tests/interface-render.mjs && node tests/nfc-feedback.test.mjs && node tests/nfc-reader.test.mjs"
   },
   "dependencies": {
     "@tauri-apps/plugin-process": "2.3.0",

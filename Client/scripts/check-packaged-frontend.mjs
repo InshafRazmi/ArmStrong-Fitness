@@ -7,7 +7,7 @@ if (!scripts.length || files.some(name => /BrowserGymProvider/.test(name))) {
   throw new Error('Packaged frontend must exclude browser demo data and storage.');
 }
 const bundle = (await Promise.all(scripts.map(name => readFile(new URL(name, assets), 'utf8')))).join('\n');
-for (const marker of ['arm123', 'armstrong-demo-auth', 'Browser prototype', 'simulated sync', 'localStorage']) {
+for (const marker of ['arm123', 'armstrong-demo-auth', 'Browser prototype', 'simulated sync', 'localStorage', 'NFC feedback preview', 'Preview Member', 'Test animation and sound']) {
   if (bundle.includes(marker)) throw new Error('Packaged frontend contains browser demo access.');
 }
 if (!bundle.includes('Gym records remain locked') || !bundle.includes('desktop_login')) {

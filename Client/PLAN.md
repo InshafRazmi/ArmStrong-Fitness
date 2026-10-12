@@ -1,5 +1,34 @@
 # Core release plan
 
+## ACR122U reader detection on Windows and Linux — 2026-10-12
+
+The connected reader is ACS ACR122U (USB 072f:2200). The released app only
+accepts keyboard/HID input, so this PC/SC reader cannot supply card IDs. Add
+native reader enumeration, read-only UID scanning and connection/service errors
+using Windows WinSCard and Linux pcsc-lite. Show actual detection in Settings;
+use physical scans for attendance and member/staff card capture. Keep native
+authorization, unique-card checks and idempotent attendance saves. A held card
+must produce one presentation until removal/re-tap. Preserve keyboard input.
+
+Prioritize Windows compatibility, verify both native ABIs/builds and test with
+the connected Linux reader when CCID and pcscd are available. Driver/service
+setup and a Windows hardware check are distinct from compilation. Do not claim
+a published installer or physical Windows acceptance from Linux checks.
+
+## Local animation and sound preview — 2026-10-11
+
+The owner wants to check NFC confirmation animation and sound in a test version
+without signing into the deployed gym. Add an explicit localhost preview using
+the production confirmation component, styles and chime. Provide member/staff
+check-in/check-out buttons without gym data access or attendance writes. Verify
+first-click audio unlock and that packaged builds exclude the test page. This
+does not change deployed release 0.1.12 or replace physical Windows acceptance.
+
+Completed: `npm run feedback:preview` opens a separate localhost test entry with
+all four buttons and shared animation/audio. First-click audio and frontend
+checks pass; the running preview and shared styles respond successfully. The
+owner can now check motion and speaker output directly without signing in.
+
 ## Existing members from paper records — 2026-10-11
 
 The owner has around 20 existing members, including paid admission/membership

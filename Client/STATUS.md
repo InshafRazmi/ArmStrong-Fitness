@@ -1,4 +1,58 @@
-# Status — 2026-10-11
+# Status — 2026-10-12
+
+## Current update: ACR122U native reader support
+
+USB inspection identifies the owner's connected reader as ACS ACR122U
+(`072f:2200`). Released 0.1.12 only accepts keyboard/HID text and has no
+PC/SC discovery or scan path. Added read-only WinSCard (Windows Unicode API)
+and dynamically loaded pcsc-lite (Linux), real reader/service status, a Settings
+card test and automatic attendance plus member/staff/paper-entry card capture.
+UID bytes retain their order/leading zeroes. Native presentation UUIDs suppress
+held-card repetition and replay the same attendance receipt when returning to
+the page. Existing native authorization, card uniqueness and bounce handling
+remain in the SQLite save commands. Reader discovery never writes gym/card data.
+
+Checks: browser and packaged frontend builds; all 25 adapter tests; rendered
+interface, feedback and new reader lifecycle tests; 242 native library tests
+(three existing environment probes ignored); strict library/test Clippy and
+Rust formatting pass. Native Linux webview and process-restart checks pass,
+including the real reader-status IPC and read-only Settings controls. Existing
+host WebKit/audio diagnostics persist; hearing sound is not claimed. The actual
+WinSCard source and ABI tests compile to metadata for x64 MSVC Windows.
+
+Physical card reading remains pending: USB detects the reader, but this Linux
+machine has no CCID package and pcscd.socket is stopped. Installing the driver
+requires the owner's local sudo password. The native read-only hardware probe
+accurately reports the stopped service. Full Windows compilation is being
+checked separately after repairing missing SDK headers on the Linux build host;
+the full x64 MSVC desktop/library/test check now passes with packaged Auth and
+the Windows updater features. A Windows test executable is being linked;
+physical Windows/driver acceptance and a published updated installer are not
+claimed. The normal packaged-auth Linux executable was rebuilt after the smoke
+checks, with smoke commands excluded. No release version or production business
+data was changed.
+See [reader setup](docs/NFC_READER.md).
+
+## Current update: local NFC feedback preview
+
+`npm run feedback:preview` serves `http://127.0.0.1:4174/feedback.html` with four
+member/staff check-in/check-out buttons. No login or deployed API is required.
+The preview reuses the desktop confirmation/check animation, CSS and two-note
+chime; no gym records are read or attendance saved. Audio preparation now returns
+its readiness so the first preview click waits for the browser to unlock sound.
+Saved native scans keep their existing prepare-before-SQLite/play-after-save
+behavior, including duplicate suppression and safe audio failure.
+
+The preview has its own development entry point, respects reduced motion and
+reports unavailable sound. The localhost root opens the preview; Vite ignores
+native build/SDK directories so generated Windows symlinks cannot stop its
+watcher. Browser and packaged desktop frontend builds, all 25 adapter tests,
+rendered interface checks and NFC feedback tests pass, including delayed and
+refused first-click audio unlock. Packaged frontend checks exclude preview UI.
+The running localhost server returns HTTP 200 for the preview entry, controls and
+shared styles. Hearing the chime and visually checking motion on the owner's
+device remain manual checks. The deployed 0.1.12 release is unchanged. See
+[preview guide](docs/NFC_FEEDBACK_PREVIEW.md).
 
 ## Current update: version 0.1.12 published
 

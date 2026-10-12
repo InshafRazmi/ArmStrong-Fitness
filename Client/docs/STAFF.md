@@ -48,7 +48,9 @@ the collection removes those earnings again and reopens its invoices.
 
 Staff NFC attendance is separate from member attendance. Assign an optional
 unique card from **Staff → Add staff / Edit staff → NFC attendance card**.
-**Scan card** focuses the keyboard/HID reader input; entering the UID works too.
+**Scan card** captures a compatible PC/SC reader's UID in builds containing the
+ACR122U fix; keyboard/HID input and entering the UID remain available. See
+[reader setup](NFC_READER.md) for Windows and Linux requirements.
 An active card cannot be shared with another member or staff person. Clearing
 or changing it revokes the old assignment while retaining its attendance history.
 

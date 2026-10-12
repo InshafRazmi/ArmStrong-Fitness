@@ -5,6 +5,7 @@ import { displayDate, money } from '../utils/format'
 import { errorText } from '../desktop/DesktopGymProvider'
 import { minorUnits, type Snapshot, type Trainer } from '../desktop/api'
 import { StaffRemovalDialog } from '../desktop/StaffRemovalDialog'
+import { useNfcReader } from '../desktop/useNfcReader'
 
 const blank = { name: '', phone: '', nic: '', nfcId: '', salary: '', fee: '', active: true }
 export function StaffPage({ navigate }: { navigate: (page: import('../types/domain').Page) => void }) {
@@ -20,6 +21,10 @@ export function StaffPage({ navigate }: { navigate: (page: import('../types/doma
   const nicOwner = native?.trainers.find(t => !t.deletedAt && t.id !== editing?.id && t.nic === form.nic.trim().toUpperCase())
   const cardInput = useRef<HTMLInputElement>(null)
   const [scanning, setScanning] = useState(false)
+  const reader = useNfcReader(Boolean(open && scanning), scan => {
+    if (busy) return false
+    setForm(current => ({...current,nfcId:scan.uid})); setScanning(false); return true
+  })
   const [requestId, setRequestId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -71,7 +76,7 @@ export function StaffPage({ navigate }: { navigate: (page: import('../types/doma
       <label><span>Mobile number</span><input required type="tel" maxLength={40} autoComplete="tel" placeholder="077 123 4567" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })}/></label>
       <label><span>NIC number</span><input required maxLength={24} autoCapitalize="characters" value={form.nic} onChange={e => setForm({ ...form, nic: e.target.value.toUpperCase() })}/></label>
       {nicOwner && <div role="alert" className="foundation-warning">This NIC belongs to {nicOwner.name} ({nicOwner.active ? 'Active' : 'Inactive'}). <button type="button" className="link" onClick={() => edit(nicOwner)}>Edit existing staff</button></div>}
-      <label className="nfc-form-field"><span>NFC attendance card</span><div className={`nfc-input-row${scanning ? ' scanning' : ''}`}><input ref={cardInput} maxLength={128} value={form.nfcId} placeholder={scanning ? 'Tap the staff card now…' : 'Optional NFC card ID'} onChange={event => setForm({...form,nfcId:event.target.value.toUpperCase()})} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();setScanning(false)}}}/><button type="button" className="secondary scan-button" onClick={() => {setScanning(true);setForm({...form,nfcId:''});requestAnimationFrame(() => cardInput.current?.focus())}}>Scan card</button></div><small className="scan-message">{scanning ? 'Waiting for card; press Enter when captured.' : 'Use a separate card for each member or staff.'}</small></label>
+      <label className="nfc-form-field"><span>NFC attendance card</span><div className={`nfc-input-row${scanning ? ' scanning' : ''}`}><input ref={cardInput} maxLength={128} value={form.nfcId} placeholder={scanning ? 'Tap the staff card now…' : 'Optional NFC card ID'} onChange={event => setForm({...form,nfcId:event.target.value.toUpperCase()})} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();setScanning(false)}}}/><button type="button" className="secondary scan-button" onClick={() => {setScanning(true);setForm({...form,nfcId:''});requestAnimationFrame(() => cardInput.current?.focus())}}>Scan card</button></div><small className="scan-message">{scanning ? (reader?.message ?? 'Tap a card on the reader.') : 'Use a separate card for each member or staff.'}{scanning && reader?.readers.find(device => device.error)?.error}</small></label>
       <label><span>Fixed monthly salary (Rs.)</span><input required type="number" min="0" max="1000000000" step="0.01" value={form.salary} onChange={e => setForm({ ...form, salary: e.target.value })}/></label>
       <label><span>Personal training per member per month (Rs.)</span><input required type="number" min="0" max="1000000000" step="0.01" value={form.fee} onChange={e => setForm({ ...form, fee: e.target.value })}/></label>
       <label><span>Status</span><select value={form.active ? 'active' : 'inactive'} onChange={e => setForm({ ...form, active: e.target.value === 'active' })}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>

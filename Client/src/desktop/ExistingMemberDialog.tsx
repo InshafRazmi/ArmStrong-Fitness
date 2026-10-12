@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Modal } from '../components/ui/Modal'
 import { useGym } from '../context/GymContext'
 import { minorUnits } from './api'
 import { errorText } from './DesktopGymProvider'
 import { money } from '../utils/format'
+import { useNfcReader } from './useNfcReader'
 
 export function ExistingMemberDialog({ onClose }: { onClose: () => void }) {
   const { desktop } = useGym()
@@ -15,6 +16,11 @@ export function ExistingMemberDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const allowed = Boolean(desktop!.snapshot!.removalAuthorization.allowed)
+  const [scanning, setScanning] = useState(false)
+  const cardInput = useRef<HTMLInputElement>(null)
+  const reader = useNfcReader(scanning && allowed && !busy, scan => {
+    setForm(current => ({...current,nfcId:scan.uid})); setScanning(false); return true
+  })
   const plans = snapshot.plans.filter(plan => plan.active)
   const membershipDue = Number(form.membershipFee) - Number(form.membershipPaid)
   const admissionDue = Number(form.admissionFee) - Number(form.admissionPaid)
@@ -50,7 +56,7 @@ export function ExistingMemberDialog({ onClose }: { onClose: () => void }) {
         <label><span>Gender</span><select required value={form.gender} onChange={event => setForm({ ...form, gender: event.target.value as typeof form.gender })}><option value="" disabled>Select gender</option><option>Male</option><option>Female</option></select></label>
         <label><span>Phone</span><input required maxLength={40} value={form.phone} onChange={event => setForm({ ...form, phone: event.target.value })}/></label>
         <label><span>Email (optional)</span><input type="email" maxLength={254} value={form.email} onChange={event => setForm({ ...form, email: event.target.value })}/></label>
-        <label><span>NFC card ID (optional)</span><input maxLength={128} value={form.nfcId} onChange={event => setForm({ ...form, nfcId: event.target.value })}/></label>
+        <label className="nfc-form-field"><span>NFC card ID (optional)</span><div className={`nfc-input-row${scanning ? ' scanning' : ''}`}><input ref={cardInput} maxLength={128} value={form.nfcId} onChange={event => setForm({ ...form, nfcId: event.target.value })} onKeyDown={event => { if (event.key === 'Enter' && scanning) { event.preventDefault(); setScanning(false) } }}/><button type="button" className="secondary scan-button" onClick={() => { setForm(current => ({...current,nfcId:''})); setScanning(value => !value); requestAnimationFrame(() => cardInput.current?.focus()) }}>{scanning ? 'Cancel scan' : 'Scan card'}</button></div>{scanning && <small className="scan-message">{reader?.message ?? 'Tap a card on the reader.'}{reader?.readers.find(device => device.error)?.error}</small>}</label>
         <label><span>Original joining date</span><input required type="date" min="1900-01-01" max={snapshot.today} value={form.joinedOn} onChange={event => setForm({ ...form, joinedOn: event.target.value })}/></label>
         <label><span>Membership package</span><select value={form.planId} onChange={event => {
           const plan = plans.find(item => item.id === event.target.value)

@@ -80,6 +80,10 @@ export function requireSnapshot(value: Snapshot): Snapshot {
 }
 export const snapshot = async () => requireSnapshot(await invoke<Snapshot>('foundation_snapshot'))
 export const prepareNativeDevice = () => invoke<DeviceApproval>('prepare_native_device')
+export interface NfcReader { name: string; cardPresent: boolean; uid: string | null; presentationId: string | null; error: string | null }
+export interface NfcPresentation { reader: string; uid: string; presentationId: string; sequence: number }
+export interface NfcReaderSnapshot { state: 'checking' | 'connected' | 'no_readers' | 'unavailable'; message: string; readers: NfcReader[]; scanCursor?: number; recentScans?: NfcPresentation[] }
+export const nfcReaderSnapshot = () => invoke<NfcReaderSnapshot>('nfc_reader_snapshot')
 export const desktopAuthStatus = () => invoke<DesktopAuthStatus>('desktop_auth_status')
 export const desktopLogin = (email: string, password: string) => invoke<DesktopAuthStatus>('desktop_login', { email, password })
 export const desktopRenewSession = () => invoke<DesktopAuthStatus>('desktop_renew_session')

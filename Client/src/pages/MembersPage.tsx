@@ -10,6 +10,7 @@ import { DesktopPaymentsPage } from "../desktop/DesktopPaymentsPage";
 import { ExistingMemberDialog } from '../desktop/ExistingMemberDialog';
 import { displayDate, money } from "../utils/format";
 import { colomboToday, membershipDaysRemaining, membershipEndDate } from '../utils/membership';
+import { useNfcReader } from '../desktop/useNfcReader';
 
 const blank = {
        name: "",
@@ -160,6 +161,16 @@ export function MembersPage() {
               setScanComplete(true);
               notify(`NFC card ${card} captured`);
        };
+       const reader = useNfcReader(Boolean(desktop && scanning && (adding || editing)), scan => {
+              if (busy) return false;
+              if (nfcIsDuplicate(scan.uid)) {
+                     setError("This NFC card is already assigned to another member");
+                     return true;
+              }
+              setForm(current => ({ ...current, nfcId: scan.uid }));
+              setScanning(false); setScanComplete(true); setError('');
+              return true;
+       });
 
        return (
               <>
@@ -428,6 +439,7 @@ export function MembersPage() {
                                                                ? "Tap the card on the reader."
                                                                : "✓ Card captured"}
                                                  </small>}
+                                                 {scanning && desktop && <small className="scan-message">{reader?.message ?? 'Checking for smart-card readers…'}{reader?.readers.find(device => device.error)?.error}</small>}
                                           </label>
                                           {editing && !desktop && <label><span>Plan</span><select value={form.plan} onChange={event => setForm({ ...form, plan: event.target.value })}>{plans.map(plan => <option key={plan.id}>{plan.name}</option>)}</select></label>}
                                           {desktop && !editing && <><p className="form-note">Membership: {money((plans.find(p => p.id === form.planId)?.price ?? 0))} · Admission: {money((desktop.snapshot!.profile.admissionMinor ?? 0) / 100)}</p><label><span>Payment after registration</span><select value={receiveNow ? 'receive' : 'unpaid'} onChange={event => setReceiveNow(event.target.value === 'receive')}><option value="unpaid">Save as unpaid</option><option value="receive">Save and receive payment</option></select></label></>}

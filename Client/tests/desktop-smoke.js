@@ -53,6 +53,11 @@
       await click(tab);
       assert(document.querySelector('.settings-grid .form-card h2')?.textContent === tab, `${tab} settings panel`);
       assert(Boolean(document.querySelector('input[type="file"]')) === (tab === 'Backup & restore'), 'only native backup restore accepts files');
+      if (tab === 'NFC reader') {
+        const reader = await window.__TAURI__.core.invoke('nfc_reader_snapshot');
+        assert(['checking','connected','no_readers','unavailable'].includes(reader.state) && Array.isArray(reader.readers) && typeof reader.message === 'string','NFC settings receive actual native discovery status');
+        assert(document.querySelector('input[aria-label="Reader test card ID"]') && button('Test reader'),'read-only NFC test is available');
+      }
     }
     await click('Backup & restore');
     assert(!button('Export backup').disabled && !button('Restore backup').disabled, 'native backups available');

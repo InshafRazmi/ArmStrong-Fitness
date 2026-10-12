@@ -15,6 +15,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{Manager, State};
 
 struct Database(Mutex<Store>, Arc<armstrong_core::DesktopAuth>);
+#[tauri::command]
+fn nfc_reader_snapshot(
+    reader: State<armstrong_core::NfcReaderMonitor>,
+) -> Result<armstrong_core::NfcReaderSnapshot, String> {
+    reader.snapshot()
+}
 impl Database {
     fn access(&self, write: bool) -> Result<MutexGuard<'_, Store>, String> {
         let mut store = self.0.lock().map_err(|_| "Database unavailable")?;
@@ -387,10 +393,12 @@ fn main() {
         let auth = Arc::new(armstrong_core::DesktopAuth::load(&dir));
         auth.initialize(&mut store).map_err(std::io::Error::other)?;
         app.manage(Database(Mutex::new(store), auth));
+        app.manage(armstrong_core::NfcReaderMonitor::start());
         Ok(())
     });
     #[cfg(not(feature = "ui-smoke"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
+        nfc_reader_snapshot,
         desktop_auth_status,
         desktop_login,
         desktop_renew_session,
@@ -443,6 +451,7 @@ fn main() {
     #[cfg(feature = "ui-smoke")]
     let builder = builder
         .invoke_handler(tauri::generate_handler![
+            nfc_reader_snapshot,
             desktop_auth_status,
             desktop_login,
             desktop_renew_session,

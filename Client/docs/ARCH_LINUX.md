@@ -30,6 +30,9 @@ armstrong-fitness
 ```
 
 The package declares its GTK/WebKitGTK, curl and libsecret dependencies.
+ACR122U/PC/SC support in the reader fix also needs the optional `pcsclite` and
+`ccid` packages and an active `pcscd.socket`. See [reader setup](NFC_READER.md);
+the published 0.1.12 package still has the keyboard-only reader path.
 Linux sign-in requires an unlocked persistent Secret Service default collection
 (for example GNOME Keyring). Passwords/device secrets stay in native HTTPS/OS
 storage; they are not placed in process arguments, the frontend or a packaged

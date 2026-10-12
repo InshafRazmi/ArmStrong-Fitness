@@ -7,6 +7,7 @@ import { colomboToday } from "../utils/membership";
 import { attendanceTotals } from "../utils/attendance";
 import { createNfcChime, nfcSuccess, type NfcSuccess } from "../utils/nfcFeedback";
 import { NfcSuccessNotice } from "../components/NfcSuccessNotice";
+import { useNfcReader } from "../desktop/useNfcReader";
 
 export function AttendancePage() {
   const { data, recordAttendance, desktop } = useGym();
@@ -49,8 +50,17 @@ export function AttendancePage() {
     rows.map((row) => ({ ...row, personId: row.memberId })),
     today,
   );
-  async function record(value: string, source: "NFC" | "Manual") {
-    if (busy) return;
+  const saving = useRef(false);
+  const reader = useNfcReader(Boolean(desktop), async scan => {
+    if (saving.current) return false;
+    setCard(scan.uid);
+    setRequest(scan.requestId);
+    await record(scan.uid, "NFC", scan.requestId);
+    return true;
+  });
+  async function record(value: string, source: "NFC" | "Manual", scanRequestId = requestId) {
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError("");
     setSuccess(null);
@@ -61,7 +71,7 @@ export function AttendancePage() {
     try {
       if (desktop && source === "NFC") {
         const result = await desktop.recordNfcAttendance({
-          requestId,
+          requestId: scanRequestId,
           memberOrCard: value,
           source,
         });
@@ -74,7 +84,7 @@ export function AttendancePage() {
         }
       } else if (desktop && tab === "Staff") {
         await desktop.recordStaffAttendance({
-          requestId,
+          requestId: scanRequestId,
           staffOrCard: value,
           source,
         });
@@ -82,7 +92,7 @@ export function AttendancePage() {
         await recordAttendance(
           desktop ? value : value.trim(),
           source,
-          requestId,
+          scanRequestId,
         );
       }
       setCard("");
@@ -91,6 +101,7 @@ export function AttendancePage() {
     } catch (error) {
       setError(errorText(error));
     } finally {
+      saving.current = false;
       setBusy(false);
       requestAnimationFrame(() => input.current?.focus());
     }
@@ -141,6 +152,7 @@ export function AttendancePage() {
           <p className="reader-instruction">
             Hold your card near the reader to check in or out.
           </p>
+          {desktop && <p role="status" className="form-note">{reader?.message ?? 'Checking for smart-card readers…'}{reader?.readers.map(device => <span key={device.name}> {device.name}{device.error ? `: ${device.error}` : ''}</span>)}</p>}
           <form
             className="scan-form"
             onSubmit={(event) => {

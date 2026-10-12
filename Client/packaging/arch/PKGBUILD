@@ -1,12 +1,12 @@
 # Packages the prebuilt native app. No source/env/database is included.
 pkgname=armstrong-fitness
-pkgver=0.1.12
+pkgver=0.1.13
 pkgrel=1
 pkgdesc='ArmStrong Fitness desktop gym management (acceptance build)'
 arch=('x86_64')
 url='https://github.com/InshafRazmi/ArmStrong-Fitness'
 depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'glibc' 'gcc-libs' 'curl' 'libsecret')
-optdepends=('gnome-keyring: unlocked persistent Secret Service for native login and offline access')
+optdepends=('gnome-keyring: unlocked persistent Secret Service for native login and offline access' 'pcsclite: native NFC smart-card service' 'ccid: USB NFC reader driver')
 options=('!debug' '!strip')
 source=('armstrong-fitness' 'armstrong-fitness.desktop' 'icon.png' 'README.md')
 # Inputs are local build outputs; SHA256SUMS beside the package verifies delivery.

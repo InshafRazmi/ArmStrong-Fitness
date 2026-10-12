@@ -79,7 +79,7 @@ try {
       assert.ok(markup.includes('Save changes') && !markup.includes('disabled=""'))
     } else if (tab === 'Backup & restore') {
       assert.ok(markup.includes('type="file"') && markup.includes('.armstrong-backup.json') && !markup.includes('disabled=""'))
-    } else if (tab === 'NFC reader') assert.ok(markup.includes('Unverified'))
+    } else if (tab === 'NFC reader') assert.ok(markup.includes('Checking for smart-card readers') && markup.includes('Test card ID') && markup.includes('Test reader'))
     else if (tab === 'Users & roles') assert.ok(markup.includes('Authentication is not configured') && markup.includes('Use test records only'))
     else if (tab === 'Server synchronization') assert.ok(markup.includes('Prepare this computer') && markup.includes('Sync unavailable'))
     else if (tab === 'Application updates') assert.ok(markup.includes('signed Windows updates') && markup.includes('gym records stay in their separate local database') && markup.includes('Check for updates'))

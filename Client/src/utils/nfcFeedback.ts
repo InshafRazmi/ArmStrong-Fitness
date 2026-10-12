@@ -12,14 +12,15 @@ export function nfcSuccess(result: NfcAttendanceOutcome): NfcSuccess | null {
 export function createNfcChime(factory = () => new AudioContext()) {
   let context: AudioContext | null = null
   return {
-    prepare() {
+    async prepare() {
       try {
         context ??= factory()
-        void context.resume().catch(() => {})
-      } catch { /* The visual confirmation remains available without audio. */ }
+        await context.resume()
+        return context?.state === 'running'
+      } catch { return false /* The visual confirmation remains available without audio. */ }
     },
     play() {
-      if (!context || context.state !== 'running') return
+      if (!context || context.state !== 'running') return false
       try {
         const start = context.currentTime
         for (const [frequency, offset] of [[660, 0], [880, 0.09]]) {
@@ -34,7 +35,8 @@ export function createNfcChime(factory = () => new AudioContext()) {
           tone.onended = () => { tone.disconnect(); gain.disconnect() }
           tone.start(start + offset); tone.stop(start + offset + 0.18)
         }
-      } catch { /* A missing audio device does not affect attendance. */ }
+        return true
+      } catch { return false /* A missing audio device does not affect attendance. */ }
     },
     dispose() {
       void context?.close().catch(() => {})
