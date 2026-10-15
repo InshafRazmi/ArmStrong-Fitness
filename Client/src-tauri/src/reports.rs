@@ -97,27 +97,60 @@ impl Store {
     pub fn report_summary(&self, range: ReportRange) -> Result<Value> {
         let mut snapshot = self.snapshot()?;
         filter_snapshot(&mut snapshot, &range)?;
-        let income = add(
-            sum(&snapshot, "payments", "netAmountMinor")?,
-            sum(&snapshot, "sales", "totalMinor")?,
-        )?;
-        let expenses = sum(&snapshot, "expenses", "effectiveAmountMinor")?;
-        let products = snapshot["products"]
-            .as_array()
-            .ok_or("Invalid report snapshot")?;
-        let inventory = products.iter().try_fold(0, |total, row| {
-            let value = amount(row, "costMinor")?
-                .checked_mul(amount(row, "stock")?)
-                .ok_or("Inventory value exceeds the supported exact range")?;
-            add(total, value)
-        })?;
+        summary_on(&snapshot, &range)
+    }
+    pub fn report_document(&self, kind: String, range: ReportRange) -> Result<Value> {
+        if ![
+            "Attendance report",
+            "Membership report",
+            "Total membership details report",
+            "Income report",
+            "Inventory report",
+            "Expense report",
+            "Audit report",
+        ]
+        .contains(&kind.as_str())
+        {
+            return Err("Unknown report".into());
+        }
+        // This register is a complete current snapshot, like current inventory.
+        // Validate supplied bounds, but do not remove periods needed to identify
+        // each member's actual current/scheduled/latest membership or balances.
+        let range = if kind == "Total membership details report" {
+            range.check()?;
+            ReportRange::default()
+        } else {
+            range
+        };
+        let mut snapshot = self.snapshot()?;
+        filter_snapshot(&mut snapshot, &range)?;
+        let summary = summary_on(&snapshot, &range)?;
         Ok(
-            json!({"fromOn":range.from_on,"toOn":range.to_on,"incomeMinor":income,"expenseMinor":expenses,
+            json!({"kind":kind,"generatedAt":Utc::now().to_rfc3339(),"fromOn":range.from_on,"toOn":range.to_on,"snapshot":snapshot,"summary":summary}),
+        )
+    }
+}
+fn summary_on(snapshot: &Value, range: &ReportRange) -> Result<Value> {
+    let income = add(
+        sum(snapshot, "payments", "netAmountMinor")?,
+        sum(snapshot, "sales", "totalMinor")?,
+    )?;
+    let expenses = sum(snapshot, "expenses", "effectiveAmountMinor")?;
+    let products = snapshot["products"]
+        .as_array()
+        .ok_or("Invalid report snapshot")?;
+    let inventory = products.iter().try_fold(0, |total, row| {
+        let value = amount(row, "costMinor")?
+            .checked_mul(amount(row, "stock")?)
+            .ok_or("Inventory value exceeds the supported exact range")?;
+        add(total, value)
+    })?;
+    Ok(
+        json!({"fromOn":range.from_on,"toOn":range.to_on,"incomeMinor":income,"expenseMinor":expenses,
             "netMinor":add(income,-expenses)?,"inventoryValueMinor":inventory,
             "attendanceCount":snapshot["attendance"].as_array().unwrap().len(),
             "membershipPeriodCount":snapshot["periods"].as_array().unwrap().len(),
             "auditCount":snapshot["audit"].as_array().unwrap().len(),
             "lowStockCount":products.iter().filter(|row| row["stock"].as_i64() <= row["reorderLevel"].as_i64()).count()}),
-        )
-    }
+    )
 }

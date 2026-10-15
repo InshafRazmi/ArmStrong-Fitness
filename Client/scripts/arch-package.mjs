@@ -28,11 +28,12 @@ try {
     ['src-tauri/target/release/armstrong-desktop', 'armstrong-fitness'],
     ['packaging/arch/PKGBUILD', 'PKGBUILD'], ['packaging/arch/armstrong-fitness.desktop', 'armstrong-fitness.desktop'],
     ['src-tauri/icons/icon.png', 'icon.png'], ['docs/ARCH_LINUX.md', 'README.md'],
+    ['src/assets/reports/LICENSE-DejaVu.txt', 'LICENSE-DejaVu.txt'],
   ]) await copyFile(resolve(client, source), join(staging, target));
   run('strip', ['--strip-unneeded', 'armstrong-fitness'], staging);
   run('desktop-file-validate', ['armstrong-fitness.desktop'], staging);
   const hashes=[];
-  for (const name of ['armstrong-fitness','armstrong-fitness.desktop','icon.png','README.md']) hashes.push(createHash('sha256').update(await readFile(join(staging,name))).digest('hex'));
+  for (const name of ['armstrong-fitness','armstrong-fitness.desktop','icon.png','README.md','LICENSE-DejaVu.txt']) hashes.push(createHash('sha256').update(await readFile(join(staging,name))).digest('hex'));
   const recipe = (await readFile(join(staging,'PKGBUILD'),'utf8')).replace(/^pkgver=.*$/m, `pkgver=${version}`).replace(/^sha256sums=.*$/m,`sha256sums=(${hashes.map(value=>`'${value}'`).join(' ')})`);
   await writeFile(join(staging,'PKGBUILD'),recipe);
   run('makepkg', ['--nodeps', '--clean', '--force'], staging, { PKGDEST: output });

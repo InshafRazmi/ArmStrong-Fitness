@@ -8,12 +8,15 @@ local changes for real synchronization after reconnect.
 
 ## Current packaging milestone
 
-Signed Windows version [0.1.12](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.12)
-is published for the application updater. Administrators can now enter paper
-members with original dates, agreed fees, prior payments and opening dues.
-Historical payments do not add new cash income. See [entry guide](EXISTING_MEMBERS.md).
-The client invoice guard is included; the hosted API guard still needs deployment
-through the unconnected Render account. No database migration is needed.
+Version 0.1.14 is prepared for the signed Windows updater. It adds shared
+Receive/payment/renewal, three member-row actions, configurable checkbox columns,
+Quick look histories/receipts, dashboard income analytics and scrollable expiry
+lists, compact NFC status, and seven branded PDF reports with native Save As.
+The named total membership register is included. See
+[reception and reports](RECEPTION_AND_REPORTS.md). Existing paper entries,
+financial history and schema-12 synchronization are preserved; no business
+migration is introduced by these changes. The release is published only after
+Windows CI and installer/signature checks pass.
 Valid Administrator sign-in approves
 ordinary computers automatically. Production migration 11 is applied and
 the deployed API reports schema 12. The owner-approved production data reset is

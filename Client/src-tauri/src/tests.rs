@@ -5,6 +5,8 @@ mod member_conflict_tests;
 mod member_sync_engine_tests;
 #[path = "member_sync_tests.rs"]
 mod member_sync_tests;
+#[path = "reception_tests.rs"]
+mod reception_tests;
 #[path = "report_tests.rs"]
 mod report_tests;
 struct Fixture {

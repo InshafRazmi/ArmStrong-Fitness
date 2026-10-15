@@ -26,6 +26,8 @@ export interface InvoiceInput { requestId: string; memberId: string; membershipP
 export interface AllocationInput { requestId: string; paymentId: string; invoiceId: string; amountMinor: number }
 export interface ReceivePaymentInput { requestId: string; memberId: string; amountMinor: number; method: NativePayment['method']; invoiceId: string | null }
 export interface RenewalInput { requestId: string; memberId: string; planId: string; planVersion: number; expectedLastPeriodId: string | null; startsOn: string; endsOn: string }
+export interface RenewalCheckoutInput { renewal: RenewalInput; payment: { amountMinor: number; method: NativePayment['method']; invoiceIds: string[] } | null }
+export interface ReportDocument { kind: string; generatedAt: string; fromOn: string | null; toOn: string | null; snapshot: Snapshot; summary: ReportSummary }
 export interface ReversalInput { requestId: string; paymentId: string; reason: string }
 export interface ReceiptDocument { number: string; currentStatus: NativePayment['status']; reversalReceiptNumber: string | null; snapshot: { formatVersion: number; number: string; payment: Pick<NativePayment, 'id' | 'memberId' | 'memberName' | 'amountMinor' | 'method' | 'businessOn' | 'createdAt' | 'actor' | 'reversesId'>; gym: Omit<Profile, 'version'>; allocations: { invoiceNumber: string; description: string; amountMinor: number; outstandingMinor: number; released: boolean | 0 | 1 }[]; unallocatedAtIssueMinor: number; originalReceiptNumber: string | null; reason: string | null; issuedAt: string; legacy: boolean } }
 export interface NativeStaffAttendance { id: string; staffId: string; name: string; cardId: string | null; cardUid: string; type: "Check-in" | "Check-out"; source: "NFC" | "Manual"; businessOn: string; occurredAt: string }
@@ -59,6 +61,9 @@ export interface ProductInput { requestId: string; id?: string; version?: number
 export interface WriteOutcome { id?: string; duplicate?: boolean }
 export interface NfcAttendanceOutcome extends WriteOutcome { entity: 'Staff' | 'Member'; name?: string; type?: 'Check-in' | 'Check-out' }
 export interface FileResult { path: string; sha256?: string; rows?: number }
+export interface MemberTablePreferences { version: 1; columns: string[] }
+export const memberTablePreferences = () => invoke<MemberTablePreferences>('member_table_preferences')
+export const saveMemberTablePreferences = (preferences: MemberTablePreferences) => invoke<MemberTablePreferences>('save_member_table_preferences', { preferences })
 export interface DeviceApproval { deviceId: string; sqlitePath: string; secretSha256: string }
 export interface DesktopAuthStatus { requiresLogin: boolean; configured: boolean; authenticated: boolean; canWrite: boolean; userName: string | null; role: string | null; expiresAt: string | null; offlineUntil?: string | null; offline?: boolean; reason: string }
 export interface ReportRange { fromOn?: string | null; toOn?: string | null }
@@ -119,6 +124,9 @@ export function minorUnits(value: number): number {
 export const createInvoice = (input: InvoiceInput) => invoke<WriteOutcome>('create_invoice', { input })
 export const allocatePayment = (input: AllocationInput) => invoke<WriteOutcome>('allocate_payment', { input })
 export const receivePayment = (input: ReceivePaymentInput) => invoke<WriteOutcome>('receive_payment', { input })
+export const renewMembershipCheckout = (input: RenewalCheckoutInput) => invoke<WriteOutcome & { paymentId?: string; receiptNumber?: string }>('renew_membership_checkout', { input })
+export const reportDocument = (kind: string, range: ReportRange) => invoke<ReportDocument>('report_document', { kind, range })
+export const saveReportPdf = (pdfBase64: string, suggestedName: string) => invoke<FileResult | null>('save_report_pdf', { pdfBase64, suggestedName })
 export const renewMembership = (input: RenewalInput) => invoke<WriteOutcome>('renew_membership', { input })
 export const reversePayment = (input: ReversalInput) => invoke<WriteOutcome>('reverse_payment', { input })
 export const paymentReceipt = (paymentId: string) => invoke<ReceiptDocument>('payment_receipt', { paymentId })

@@ -7,6 +7,7 @@ import { colomboToday } from "../utils/membership";
 import { attendanceTotals } from "../utils/attendance";
 import { createNfcChime, nfcSuccess, type NfcSuccess } from "../utils/nfcFeedback";
 import { NfcSuccessNotice } from "../components/NfcSuccessNotice";
+import { NfcConnectionStatus } from '../components/ui/NfcConnectionStatus';
 import { useNfcReader } from "../desktop/useNfcReader";
 
 export function AttendancePage() {
@@ -152,7 +153,7 @@ export function AttendancePage() {
           <p className="reader-instruction">
             Hold your card near the reader to check in or out.
           </p>
-          {desktop && <p role="status" className="form-note">{reader?.message ?? 'Checking for smart-card readers…'}{reader?.readers.map(device => <span key={device.name}> {device.name}{device.error ? `: ${device.error}` : ''}</span>)}</p>}
+          {desktop && <NfcConnectionStatus reader={reader}/>}
           <form
             className="scan-form"
             onSubmit={(event) => {

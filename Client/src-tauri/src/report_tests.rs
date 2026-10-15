@@ -207,3 +207,63 @@ fn report_range_unsafe_totals_fail_without_rounding_and_exports_do_not_mutate_hi
         .unwrap();
     assert_eq!(f.store.snapshot().unwrap(), before);
 }
+
+#[test]
+fn total_membership_details_is_a_complete_current_snapshot_and_preserves_filtered_reports() {
+    let mut f = Fixture::new();
+    f.store.save_member(member("TOTAL-MEMBER-A")).unwrap();
+    f.store.save_plan(plan()).unwrap();
+    f.store.add_period(period(&f.store)).unwrap();
+    let member_id = first_id(&f.store, "members");
+    let invoice = finance_invoice(&mut f.store, &member_id, 12345);
+    finance_receive(&mut f.store, &member_id, 3000, Some(&invoice));
+    f.store.save_member(member("TOTAL-MEMBER-B")).unwrap();
+    removal_admin(&mut f.store);
+    f.store
+        .archive_member(MemberRemovalInput {
+            request_id: id(),
+            member_id: member_id.clone(),
+            version: 1,
+        })
+        .unwrap();
+    let before = f.store.snapshot().unwrap();
+    let unrelated_range = range("1900-01-01", "1900-01-02");
+    let register = f
+        .store
+        .report_document(
+            "Total membership details report".into(),
+            unrelated_range.clone(),
+        )
+        .unwrap();
+    assert!(register["fromOn"].is_null() && register["toOn"].is_null());
+    assert_eq!(register["snapshot"]["members"], before["members"]);
+    assert_eq!(register["snapshot"]["periods"], before["periods"]);
+    assert_eq!(
+        register["snapshot"]["financialAccounts"],
+        before["financialAccounts"]
+    );
+    assert_eq!(register["snapshot"]["members"].as_array().unwrap().len(), 2);
+    assert!(register["snapshot"]["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|m| m["active"] == false));
+    assert_eq!(register["summary"]["incomeMinor"], 3000);
+    let period_report = f
+        .store
+        .report_document("Membership report".into(), unrelated_range)
+        .unwrap();
+    assert!(period_report["snapshot"]["periods"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert_eq!(period_report["summary"]["incomeMinor"], 0);
+    assert!(f
+        .store
+        .report_document(
+            "Total membership details report".into(),
+            range("2026-10-31", "2026-10-01")
+        )
+        .is_err());
+    assert_eq!(f.store.snapshot().unwrap(), before);
+}

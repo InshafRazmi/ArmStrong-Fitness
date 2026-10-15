@@ -1,6 +1,6 @@
 [package]
 name = "armstrong-desktop"
-version = "0.1.13"
+version = "0.1.14"
 edition = "2021"
 
 [lib]
@@ -14,7 +14,7 @@ required-features = ["desktop"]
 [features]
 default = []
 ui-smoke = ["desktop", "custom-protocol"]
-desktop = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-updater", "dep:tauri-plugin-process"]
+desktop = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-updater", "dep:tauri-plugin-process", "dep:tauri-plugin-dialog"]
 custom-protocol = ["tauri/custom-protocol"]
 packaged-auth = ["desktop"]
 windows-updater = ["desktop"]
@@ -33,6 +33,7 @@ sha2 = "=0.10.9"
 url = "=2.5.8"
 base64 = "=0.22.1"
 getrandom = "=0.4.3"
+tauri-plugin-dialog = { version = "=2.7.3", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libloading = "=0.7.4"

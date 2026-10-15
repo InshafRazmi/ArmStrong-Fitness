@@ -1,4 +1,202 @@
-# Status — 2026-10-12
+# Status — 2026-10-16
+
+## Current update: authorized 0.1.14 release preparation
+
+The owner authorized Windows and Linux publication of the completed features.
+Prepared version 0.1.14 across application manifests/lockfiles and the Linux
+recipe; release notes describe the reception/member-table/dashboard/NFC/seven-PDF
+scope. Final native, packaged-auth, UI and protocol checks precede publication.
+Windows uses the existing signed GitHub Actions builder; Linux remains the
+existing Arch x86_64 package. Publication and downloadable artifacts are not yet
+claimed. Final local checks pass: 253 native tests (three existing environment
+probes ignored), all UI/seven-PDF checks, 87 server unit checks (one existing
+skip), and all six native/server business, staff, attendance and existing-member
+contract checks. Bundled font licensing is included in both package formats.
+No backend or production records change as part of this release.
+
+## Current update: compact Members table and member details
+
+Implemented the approved three-action Members rows: Receive, Quick look and
+More. More contains Edit, Membership dates/history and permanent deletion,
+keeping existing access/confirmation gates. Receive exposes payment and renewal
+modes, preserves drafts while switching, and includes the existing saved-credit
+allocation flow. Existing native financial commands and validation are unchanged.
+
+Columns opens a checkbox dialog with Apply, Cancel and Reset. Member and Actions
+remain visible; optional fields include creation/joining dates, phone, gender,
+NFC, membership, expiry/remaining days, status, dues, credit and trainer. Compact
+defaults combine expiry and remaining days. Validated display choices use a
+separate local SQLite preference file, leaving business schema 12, audit, outbox,
+backup data and synchronized records unchanged.
+
+Quick look (also available by clicking a member name) is a side panel with the
+latest profile, membership history, invoices, payments, saved receipts and
+attendance. Archived profiles stay read-only for editing/renewal. Shared dialogs
+now expose accessible dialog names, trap focus, close on Escape when allowed and
+return focus; nested receipt previews leave the detail panel open.
+
+Browser build, all rendered routes/new dialogs, reception/NFC checks and all
+seven PDF regressions pass. Two native preference tests prove saved choices
+survive reopening, reject invalid/duplicate/required-field changes and leave
+business data/sync untouched. Strict desktop library/test Clippy passes.
+
+The real Linux webview and separate-process restart checks pass: three row
+actions, More actions/authorization, column Apply/Cancel/navigation/restart,
+both checkout modes with retained drafts, saved-credit access, all Quick look
+tabs, nested saved receipt viewing, name shortcut and Escape. Complete before/
+after native snapshots confirm these view-only operations add no business
+writes. Existing money, membership, backups and unauthorized-operation checks
+continue to pass. Table, checkbox dialog and drawer layouts were visually
+reviewed using rendered sample records and production styles. Packaged-only
+frontend and the normal packaged-auth native build pass; the normal executable
+includes the preference commands and excludes all sample-seeding identifiers.
+The refreshed isolated preview opens directly on Members with 24 sample records.
+No production records or release changed. Physical Windows/printer acceptance
+remains separate from these Linux checks.
+
+## Current update: interactive native feature preview
+
+Added `npm run ui:preview`: a separate native test window with 24 named sample
+members, expiring/expired/scheduled memberships, partial/unpaid collections,
+trainer assignments, attendance, stock, sales and expenses. It uses the real
+SQLite commands and production screens in a newly prepared private temporary
+directory. Reopening the prepared window retains its own test changes. The
+launcher rejects production-auth directories and requires a sample marker; the
+preview script and test commands remain excluded from packaged-auth builds.
+
+Fixed the packaged content policy to permit same-origin PDF font/logo loads.
+Actual native Save As generated the four-page total membership PDF with all
+24 sample names and bundled branding. Full native tests pass: 251 passed, three
+existing probes ignored. UI/adapter/reception/NFC and all seven PDF content and
+pagination checks pass. Native dialog cancellation automation did not provide a
+reliable acceptance result; manual Cancel and physical Windows/printer checks
+remain. No production records, deployed application or release changed.
+
+Final native webview and separate process restart checks pass, including all
+seven report documents, shared renewal shortcuts, partial-payment receipt,
+filters/sorting, retained account balances and existing backup/access guards.
+The UI check now waits for the committed member row to render before checking
+its remaining days. This resolves an acceptance-script timing race without
+changing application behavior.
+
+The final packaged-only frontend and normal `desktop,custom-protocol,packaged-auth`
+native build pass. The normal executable contains none of the preview marker,
+sample-seeding or smoke-command identifiers. The interactive preview runs a
+separate copied test executable and remains available while the normal build
+retains its authenticated startup.
+
+## Current update: seventh PDF — total membership details
+
+Added **Total membership details report** to Reports using the existing branded
+A4 PDF and native Save As flow. It is a current snapshot independent of selected
+date filters: every member on file, including archived profiles, original joining
+date, contacts, selected membership plan/period/status/fee and current account dues
+and credit. Summary counts, exact totals and current-member plan breakdown are
+included. The existing membership-period/date-filtered report is retained.
+
+Membership selection reuses the Members adapter, including current-period
+precedence over future scheduled periods. Dues and credit use saved account
+balances, including other invoices; period fees are not presented as cash paid.
+No business writes, migrations, authentication, registration or sync changes.
+
+Checks: browser/packaged frontend builds, rendered seven-card Reports screen,
+all seven PDF content checks, complete 65-member pagination, archived/unassigned/
+scheduled cases, exact aggregate balances and ten native report tests pass.
+The native test proves unrelated date filters cannot hide members/periods from
+this register, preserves archived balances, validates invalid bounds and leaves
+all existing report filtering and saved records unchanged. Strict desktop
+library/test Clippy and Rust formatting pass. The generated sample layout was
+visually reviewed. Physical Windows acceptance remains as noted
+below; no release or production-data changes were made.
+
+## Current update: reception workflow, dashboard analytics and PDF reports — 2026-10-16
+
+Implemented the owner's approved scope without changing schema 12 or production
+records. Members, Payments and dashboard expiry rows share Renew checkout.
+Suggested plan/dates remain editable; Renew & receive supports partial payments,
+explicit previous-dues selection and excess credit, then opens the saved receipt.
+Renew only creates the unpaid invoice. Native checkout reuses the existing plan,
+history, money and allocation validation and commits period, invoice, collection,
+receipt, audit, idempotency receipt and one frozen sync batch together. Existing
+Receive and Allocate credit retain their separate purposes and commands.
+
+The dashboard storage card is replaced by real 7/30-day income analytics with
+signed payment cash effects plus retail sales. Expiring soon/Already expired
+lists render every matching member in a bounded scroll region with Renew actions.
+Members and Payments now have the approved filters and ascending/descending
+sorting. Member creation dates come from the original creation audit, remain
+separate from joining dates and show unknown values last. NFC attendance shows
+live green Connected/red No connection dots, with a checking state; detection,
+card reading and attendance-save logic are unchanged.
+
+All six report buttons export branded A4 PDFs using the same native filtered
+snapshot for rows and financial totals. Bundled licensed fonts and the gym logo,
+summary cards, repeated headings, full audit values and page numbers are included.
+Exact integer minor units, signed reversals, expense void history, inclusive
+Colombo dates and current inventory semantics are retained. Each export opens
+native Save As; cancellation returns no file/success. Writes validate PDF/path,
+recheck native access after the dialog and replace only through a completed
+same-folder temporary file. Existing CSV core exports remain available to older
+internal callers; report buttons now exclusively produce PDFs.
+
+Checks: browser and packaged frontend builds pass; the packaged native-only
+frontend excludes the browser demo. All 250 native library tests pass (three
+existing probes ignored); final focused checks pass seven new checkout/PDF tests,
+15 existing finance tests and the two-computer all-module sync test. The final
+single-batch native fixture passes all three backend protocol/receipt contract
+checks. Strict desktop library/test Clippy and Rust formatting pass. All 26
+adapter tests, rendered routes, NFC lifecycle/feedback and new reception checks
+pass. All six PDFs pass A4/content checks, including multipage audit history,
+Unicode names, empty records, reversals and exact maximum-safe minor-unit totals.
+A synthetic income PDF was rendered and visually reviewed.
+
+Real Linux webview and separate process-restart checks pass, including unpaid
+and paid/partial renewal, automatic receipt preview, member shortcut, filters,
+amount/name sorting, retained balances, native report data, backups and existing
+unauthorized-operation refusals. The normal packaged-auth native executable was
+rebuilt afterward, excluding smoke commands. Host audio/WebKit diagnostics remain;
+physical audio/hardware results are not claimed.
+
+Native Save As now saves PDFs in the isolated Linux preview; manual cancellation
+and physical Windows/printer acceptance remain. The Windows cross-check cannot complete on this host because MSVC
+`lib.exe` is unavailable. No migration, release publication or deployed business
+data change was made. Existing STATUS import notes and private import artifacts
+are retained. See [reception/report guide](docs/RECEPTION_AND_REPORTS.md).
+
+## Current update: authorized production existing-member import
+
+Imported the owner's reviewed JSON into ArmStrong Fitness in one transaction:
+62 new existing-member profiles and current membership periods, with the remaining
+source identity linked to an existing profile. All 63 source identities and 70
+original subscription records are retained in synchronized audit history. The
+existing profile, its NFC card and financial records remain unchanged. All 21
+source REVIEW identities were included under the owner's explicit authorization;
+questionable phone strings and separate name/phone identities are preserved.
+
+Gender is guessed from source sheets A=Male and B=Female. Source numeric amounts
+are assumed to be LKR while the original QAR label is retained for review. New
+joining dates use the earliest recorded subscription; admission balances are
+unknown and generate no charge. Already-paid source fees create no new invoices,
+cash receipts, payments or trainer earnings. Seven older subscriptions remain
+original audit history; only the latest source period is operational for each
+new member. The application supports later name, phone and gender corrections;
+joining and saved membership dates remain read-only in the current interface.
+
+Checks: real Postgres rollback before commit; all 506 new records and references
+match the prepared batch; all 186 preexisting records are unchanged; all 63
+identities and 70 source subscriptions are verified. The existing sequence 67
+advances to 68 with a valid protocol-2 request/receipt/change entry within the
+download limit. Replay through all 12 actual SQLite migrations and all 67 prior
+sync operations accepts the import, exact retries, foreign keys and integrity;
+editable profile corrections also pass. Other gyms remain unchanged. The
+production database now has 66 visible members and two previously removed
+profiles. Actual download/display on the owner's desktop remains an acceptance
+check; no application code, release or deployment changed.
+
+The source copy, protected pre-import backups, member mappings, assumptions,
+commit receipt and verification are stored privately in the ignored
+`production-recovery/member-import-preview-20261014/` directory. No real member
+names, phone numbers or import payloads are added to tracked source.
 
 ## Current update: ACR122U native reader support
 

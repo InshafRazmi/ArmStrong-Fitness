@@ -41,6 +41,19 @@ pub struct RenewalInput {
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RenewalPayment {
+    pub amount_minor: i64,
+    pub method: String,
+    pub invoice_ids: Vec<String>,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RenewalCheckoutInput {
+    pub renewal: RenewalInput,
+    pub payment: Option<RenewalPayment>,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReversalInput {
     pub request_id: String,
     pub payment_id: String,
@@ -300,68 +313,78 @@ impl Store {
         if let Some(previous) = replay(&tx, "renewal", &input.request_id, &input)? {
             return Ok(previous);
         }
-        member_name(&tx, &input.member_id)?;
-        let latest:Option<(String,String)>=tx.query_row("SELECT id,ends_on FROM membership_periods WHERE member_id=?1 ORDER BY ends_on DESC,id DESC LIMIT 1",[&input.member_id],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(db_error)?;
-        if latest.as_ref().map(|p| p.0.as_str()) != input.expected_last_period_id.as_deref() {
-            return Err("Membership history changed. Refresh before renewing".into());
-        }
-        if latest.as_ref().is_some_and(|p| input.starts_on <= p.1) {
-            return Err(
-                "Choose a renewal start after the latest membership's last valid day".into(),
-            );
-        }
-        let plan: Option<(String, i64, i64)> = tx
-            .query_row(
-                "SELECT name,price_minor,version FROM plans WHERE id=?1 AND active=1",
-                [&input.plan_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )
-            .optional()
-            .map_err(db_error)?;
-        let (name, price, version) = plan.ok_or("Select an active plan")?;
-        if version != input.plan_version {
-            return Err("Plan price or details changed. Refresh before renewing".into());
-        }
-        money(price, true).map_err(|_| {
-            "Zero-price memberships use the date-only entry; no invoice policy is defined"
-                .to_string()
-        })?;
-        let period = id();
-        let now = Utc::now().to_rfc3339();
-        tx.execute(
-            "INSERT INTO membership_periods VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
-            params![
-                period,
-                input.member_id,
-                input.plan_id,
-                name,
-                price,
-                input.starts_on,
-                input.ends_on,
-                now
-            ],
-        )
-        .map_err(db_error)?;
-        let invoice = insert_invoice(
-            &tx,
-            &InvoiceInput {
-                request_id: input.request_id.clone(),
-                member_id: input.member_id.clone(),
-                membership_period_id: Some(period.clone()),
-                description: format!("Membership: {name}"),
-                amount_minor: price,
-            },
-        )?;
-        record(
-            &tx,
-            "membership_renewal",
-            &period,
-            None,
-            None,
-            json!({"id":period,"memberId":input.member_id,"planId":input.plan_id,"planVersion":version,"expectedLastPeriodId":input.expected_last_period_id,"planName":name,"priceMinor":price,"startsOn":input.starts_on,"endsOn":input.ends_on,"createdAt":now,"invoice":invoice}),
-        )?;
-        let result = json!({"id":period,"invoiceId":invoice["id"]});
+        let result = renew_membership_on(&tx, &input)?;
+        business_sync::capture(&tx)?;
         receipt(&tx, "renewal", &input.request_id, &input, &result)?;
+        tx.commit().map_err(db_error)?;
+        Ok(result)
+    }
+    pub fn renew_membership_checkout(&mut self, input: RenewalCheckoutInput) -> Result<Value> {
+        if date(&input.renewal.ends_on)? < date(&input.renewal.starts_on)? {
+            return Err("Last valid day must be on or after the start".into());
+        }
+        if let Some(payment) = &input.payment {
+            money(payment.amount_minor, true)?;
+            choice(
+                &payment.method,
+                &["Cash", "Card", "Transfer"],
+                "payment method",
+            )?;
+            let unique =
+                std::collections::BTreeSet::<&String>::from_iter(payment.invoice_ids.iter());
+            if payment.invoice_ids.len() > 100 || unique.len() != payment.invoice_ids.len() {
+                return Err("Select each previous invoice once".into());
+            }
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(db_error)?;
+        if let Some(previous) = replay(&tx, "renewal_checkout", &input.renewal.request_id, &input)?
+        {
+            return Ok(previous);
+        }
+        let active: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM members WHERE id=?1 AND archived_at IS NULL)",
+                [&input.renewal.member_id],
+                |r| r.get(0),
+            )
+            .map_err(db_error)?;
+        if !active {
+            return Err("Select a current member before renewing".into());
+        }
+        let mut result = renew_membership_on(&tx, &input.renewal)?;
+        if let Some(payment) = &input.payment {
+            // Apply money to the reviewed renewal first, then the explicitly selected older dues.
+            let mut invoices = vec![result["invoiceId"]
+                .as_str()
+                .ok_or("Missing renewal invoice")?
+                .to_string()];
+            invoices.extend(payment.invoice_ids.iter().cloned());
+            let paid = receive_payment_on(
+                &tx,
+                &ReceivePaymentInput {
+                    request_id: input.renewal.request_id.clone(),
+                    member_id: input.renewal.member_id.clone(),
+                    amount_minor: payment.amount_minor,
+                    method: payment.method.clone(),
+                    invoice_id: None,
+                },
+                &invoices,
+            )?;
+            result["paymentId"] = paid["id"].clone();
+            result["receiptNumber"] = paid["receiptNumber"].clone();
+        }
+        // Freeze the renewal and optional collection as one existing-schema sync batch.
+        business_sync::capture(&tx)?;
+        receipt(
+            &tx,
+            "renewal_checkout",
+            &input.renewal.request_id,
+            &input,
+            &result,
+        )?;
         tx.commit().map_err(db_error)?;
         Ok(result)
     }
@@ -530,5 +553,67 @@ pub(super) fn receive_payment_on(
         json!({"id":payment,"memberId":input.member_id,"memberName":name,"amountMinor":input.amount_minor,"method":input.method,"businessOn":day,"createdAt":instant,"actor":super::desktop_auth::actor_label(tx)?,"allocations":allocations,"receipt":document}),
     )?;
     let result = json!({"id":payment,"receiptNumber":document["number"]});
+    Ok(result)
+}
+
+fn renew_membership_on(tx: &Transaction<'_>, input: &RenewalInput) -> Result<Value> {
+    member_name(tx, &input.member_id)?;
+    let latest:Option<(String,String)>=tx.query_row("SELECT id,ends_on FROM membership_periods WHERE member_id=?1 ORDER BY ends_on DESC,id DESC LIMIT 1",[&input.member_id],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(db_error)?;
+    if latest.as_ref().map(|p| p.0.as_str()) != input.expected_last_period_id.as_deref() {
+        return Err("Membership history changed. Refresh before renewing".into());
+    }
+    if latest.as_ref().is_some_and(|p| input.starts_on <= p.1) {
+        return Err("Choose a renewal start after the latest membership's last valid day".into());
+    }
+    let plan: Option<(String, i64, i64)> = tx
+        .query_row(
+            "SELECT name,price_minor,version FROM plans WHERE id=?1 AND active=1",
+            [&input.plan_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(db_error)?;
+    let (name, price, version) = plan.ok_or("Select an active plan")?;
+    if version != input.plan_version {
+        return Err("Plan price or details changed. Refresh before renewing".into());
+    }
+    money(price, true).map_err(|_| {
+        "Zero-price memberships use the date-only entry; no invoice policy is defined".to_string()
+    })?;
+    let period = id();
+    let now = Utc::now().to_rfc3339();
+    tx.execute(
+        "INSERT INTO membership_periods VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
+        params![
+            period,
+            input.member_id,
+            input.plan_id,
+            name,
+            price,
+            input.starts_on,
+            input.ends_on,
+            now
+        ],
+    )
+    .map_err(db_error)?;
+    let invoice = insert_invoice(
+        tx,
+        &InvoiceInput {
+            request_id: input.request_id.clone(),
+            member_id: input.member_id.clone(),
+            membership_period_id: Some(period.clone()),
+            description: format!("Membership: {name}"),
+            amount_minor: price,
+        },
+    )?;
+    record_uncaptured(
+        tx,
+        "membership_renewal",
+        &period,
+        None,
+        None,
+        json!({"id":period,"memberId":input.member_id,"planId":input.plan_id,"planVersion":version,"expectedLastPeriodId":input.expected_last_period_id,"planName":name,"priceMinor":price,"startsOn":input.starts_on,"endsOn":input.ends_on,"createdAt":now,"invoice":invoice}),
+    )?;
+    let result = json!({"id":period,"invoiceId":invoice["id"]});
     Ok(result)
 }

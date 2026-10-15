@@ -7,14 +7,29 @@ use armstrong_core::{
     AllocationInput, AttendanceInput, BackupEnvelope, BusinessRetryInput, CombinedPaymentInput,
     ExistingMemberInput, ExpenseInput, ExpenseVoidInput, InvoiceInput, MemberConflictInput,
     MemberInput, MemberRemovalInput, PaymentInput, PeriodInput, PlanInput, ProductInput,
-    ProfileInput, ReceivePaymentInput, RegisterMemberInput, RenewalInput, ReportRange,
-    ReversalInput, SaleInput, StaffAttendanceInput, StaffMemberInput, StaffPayoutInput,
-    StaffRegisterInput, StaffRemovalInput, StockInput, Store, TrainerInput, TrainingChargeInput,
+    ProfileInput, ReceivePaymentInput, RegisterMemberInput, RenewalCheckoutInput, RenewalInput,
+    ReportRange, ReversalInput, SaleInput, StaffAttendanceInput, StaffMemberInput,
+    StaffPayoutInput, StaffRegisterInput, StaffRemovalInput, StockInput, Store, TrainerInput,
+    TrainingChargeInput,
 };
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
 struct Database(Mutex<Store>, Arc<armstrong_core::DesktopAuth>);
+#[tauri::command]
+fn member_table_preferences(
+    db: State<Database>,
+) -> Result<armstrong_core::MemberTablePreferences, String> {
+    db.access(false)?.member_table_preferences()
+}
+#[tauri::command]
+fn save_member_table_preferences(
+    db: State<Database>,
+    preferences: armstrong_core::MemberTablePreferences,
+) -> Result<armstrong_core::MemberTablePreferences, String> {
+    db.access(false)?.save_member_table_preferences(preferences)
+}
 #[tauri::command]
 fn nfc_reader_snapshot(
     reader: State<armstrong_core::NfcReaderMonitor>,
@@ -276,6 +291,47 @@ fn export_report(
         .export_report_range(kind, range.unwrap_or_default())
 }
 #[tauri::command]
+fn report_document(
+    db: State<Database>,
+    kind: String,
+    range: ReportRange,
+) -> Result<serde_json::Value, String> {
+    db.access(false)?.report_document(kind, range)
+}
+#[tauri::command]
+async fn save_report_pdf(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    pdf_base64: String,
+    suggested_name: String,
+) -> Result<Option<serde_json::Value>, String> {
+    {
+        drop(db.access(false)?);
+    }
+    let pdf = armstrong_core::decode_report_pdf(&pdf_base64)?;
+    let filename = armstrong_core::report_filename(&suggested_name)?;
+    let window = app
+        .get_webview_window("main")
+        .ok_or("Application window is unavailable")?;
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_parent(&window)
+            .set_title("Save report as PDF")
+            .set_file_name(filename)
+            .add_filter("PDF report", &["pdf"])
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|_| "The Save As dialog could not open")?;
+    let Some(path) = path else { return Ok(None) };
+    let path = path
+        .into_path()
+        .map_err(|_| "Choose a local folder for the PDF")?;
+    // Recheck access after the user returns from the dialog; never hold the DB lock while choosing a file.
+    db.access(false)?.save_report_pdf_at(&path, &pdf).map(Some)
+}
+#[tauri::command]
 fn report_summary(db: State<Database>, range: ReportRange) -> Result<serde_json::Value, String> {
     db.access(false)?.report_summary(range)
 }
@@ -296,6 +352,13 @@ fn receive_payment(
     input: ReceivePaymentInput,
 ) -> Result<serde_json::Value, String> {
     db.access(true)?.receive_payment(input)
+}
+#[tauri::command]
+fn renew_membership_checkout(
+    db: State<Database>,
+    input: RenewalCheckoutInput,
+) -> Result<serde_json::Value, String> {
+    db.access(true)?.renew_membership_checkout(input)
 }
 #[tauri::command]
 fn renew_membership(db: State<Database>, input: RenewalInput) -> Result<serde_json::Value, String> {
@@ -375,7 +438,8 @@ fn main() {
     let builder = tauri::Builder::default();
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init());
     let builder = builder.setup(|app| {
         #[cfg(not(feature = "ui-smoke"))]
         let dir = app.path().app_data_dir()?;
@@ -384,6 +448,15 @@ fn main() {
             std::env::var("ARMSTRONG_SMOKE_DIR")
                 .expect("UI smoke builds require an isolated ARMSTRONG_SMOKE_DIR"),
         );
+        #[cfg(feature = "ui-smoke")]
+        if std::env::var("ARMSTRONG_INTERACTIVE_PREVIEW").as_deref() == Ok("1")
+            && !matches!(
+                std::fs::read_to_string(dir.join(".armstrong-feature-preview")).as_deref(),
+                Ok("isolated-sample-records-v1\n")
+            )
+        {
+            return Err("Interactive preview requires a prepared isolated sample directory".into());
+        }
         std::fs::create_dir_all(&dir)?;
         let mut store =
             Store::open(&dir.join("armstrong.sqlite3")).map_err(std::io::Error::other)?;
@@ -392,6 +465,15 @@ fn main() {
         #[cfg(any(not(feature = "packaged-auth"), feature = "ui-smoke"))]
         let auth = Arc::new(armstrong_core::DesktopAuth::load(&dir));
         auth.initialize(&mut store).map_err(std::io::Error::other)?;
+        #[cfg(feature = "ui-smoke")]
+        if std::env::var("ARMSTRONG_INTERACTIVE_PREVIEW").as_deref() == Ok("1") {
+            let window = app
+                .get_webview_window("main")
+                .ok_or("Preview window is unavailable")?;
+            window.set_title("ArmStrong Fitness — Feature test UI (sample records)")?;
+            window.show()?;
+            window.set_focus()?;
+        }
         app.manage(Database(Mutex::new(store), auth));
         app.manage(armstrong_core::NfcReaderMonitor::start());
         Ok(())
@@ -431,6 +513,7 @@ fn main() {
         allocate_payment,
         receive_payment,
         renew_membership,
+        renew_membership_checkout,
         reverse_payment,
         payment_receipt,
         record_expense,
@@ -446,6 +529,10 @@ fn main() {
         preview_restore,
         restore_backup,
         export_report,
+        report_document,
+        save_report_pdf,
+        member_table_preferences,
+        save_member_table_preferences,
         report_summary
     ]);
     #[cfg(feature = "ui-smoke")]
@@ -484,6 +571,7 @@ fn main() {
             allocate_payment,
             receive_payment,
             renew_membership,
+            renew_membership_checkout,
             reverse_payment,
             payment_receipt,
             record_expense,
@@ -499,15 +587,25 @@ fn main() {
             preview_restore,
             restore_backup,
             export_report,
+            report_document,
+            save_report_pdf,
+            member_table_preferences,
+            save_member_table_preferences,
             report_summary,
             smoke_finished,
             smoke_progress
         ])
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished {
-                webview
-                    .eval(include_str!("../../tests/desktop-smoke.js"))
-                    .expect("Could not start UI smoke test");
+                if std::env::var("ARMSTRONG_INTERACTIVE_PREVIEW").as_deref() == Ok("1") {
+                    webview
+                        .eval(include_str!("../../tests/desktop-preview.js"))
+                        .expect("Could not start the interactive feature preview");
+                } else {
+                    webview
+                        .eval(include_str!("../../tests/desktop-smoke.js"))
+                        .expect("Could not start UI smoke test");
+                }
             }
         });
     builder.run(tauri::generate_context!()).expect(

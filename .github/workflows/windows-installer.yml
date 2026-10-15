@@ -117,7 +117,10 @@ jobs:
           tauriScript: cargo tauri
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: ArmStrong Fitness ${{ inputs.release_tag || github.ref_name }}
-          releaseBody: Signed Windows update. Administrators can add existing members from paper records with original dates, agreed fees, prior payments and opening dues. Past payments stay in history without creating new cash income. Requires the schema 12 API; deploy the updated invoice validation guard. See Client/docs/EXISTING_MEMBERS.md.
+          releaseBody: |
+            Membership reception improvements: Receive includes payment and renewal, member rows have three actions, configurable checkbox columns and Quick look with member histories and receipts.
+            Dashboard income analytics, scrollable expiry lists, compact NFC connection status, and seven branded PDF reports with Save As, including a complete named membership register.
+            Preserves existing schema-12 business data, permissions, receipts and synchronization. See Client/docs/RECEPTION_AND_REPORTS.md. Physical Windows/NFC/printer acceptance remains separate from automated checks.
           releaseDraft: true
           prerelease: false
           updaterJsonPreferNsis: true

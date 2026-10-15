@@ -290,3 +290,24 @@ test('member conflict IPC sends a native preview fingerprint and propagates stal
   assert.equal('actorUserId' in input,false)
   delete globalThis.window
 })
+
+test('renewal checkout and PDF IPC keep stable inputs, return receipt IDs and handle cancelled saves', async () => {
+  const api=await import('../src/desktop/api.ts')
+  const input={renewal:{requestId:'operation',memberId:'member',planId:'plan',planVersion:3,expectedLastPeriodId:'latest',startsOn:'2026-11-01',endsOn:'2026-11-30'},payment:{amountMinor:200025,method:'Cash',invoiceIds:[]}}
+  const range={fromOn:'2026-10-01',toOn:'2026-10-31'}
+  const calls=[]
+  globalThis.window={__TAURI__:{core:{invoke:async(command,args)=>{
+    calls.push({command,args})
+    if(command==='renew_membership_checkout')return {id:'period',paymentId:'payment',receiptNumber:'receipt'}
+    if(command==='save_report_pdf')return null
+    return {kind:'Income report'}
+  }}}}
+  assert.equal((await api.renewMembershipCheckout(input)).paymentId,'payment')
+  await api.reportDocument('Income report',range)
+  assert.equal(await api.saveReportPdf('encoded-pdf','ArmStrong-Income.pdf'),null)
+  assert.deepEqual(calls,[{command:'renew_membership_checkout',args:{input}},{command:'report_document',args:{kind:'Income report',range}},{command:'save_report_pdf',args:{pdfBase64:'encoded-pdf',suggestedName:'ArmStrong-Income.pdf'}}])
+  globalThis.window.__TAURI__.core.invoke=async()=>{throw new Error('Native access refused')}
+  await assert.rejects(api.renewMembershipCheckout(input),/Native access refused/)
+  await assert.rejects(api.saveReportPdf('encoded','report.pdf'),/Native access refused/)
+  delete globalThis.window
+})

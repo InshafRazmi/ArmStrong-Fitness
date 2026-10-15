@@ -108,6 +108,8 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
   const value: GymContextValue = {
     mode: 'desktop', data: native ? desktopData(native) : emptyDesktopData(), online: Boolean(networkOnline && !syncFailed && memberSyncAvailable && (native?.businessSync ?? native?.memberSync)?.lastSuccessOn && !(native?.businessSync ?? native?.memberSync)?.lastError && Date.now() - Date.parse((native?.businessSync ?? native?.memberSync)!.lastSuccessOn!) < 90_000), syncing, toasts, notify,
     desktop: {
+      memberTablePreferences: api.memberTablePreferences,
+      saveMemberTablePreferences: api.saveMemberTablePreferences,
       authStatus,
       login: async (email, password) => { const status = await api.desktopLogin(email, password); await refresh(); if (status.reason) notify(status.reason, 'info') },
       unlockOffline: async () => { await api.desktopUnlockOffline(); await refresh() },
@@ -154,6 +156,12 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
       receiveCombinedPayment: input => commit(() => api.receiveCombinedPayment(input), 'Payment and receipt saved.'),
       payStaff: input => commit(() => api.payStaff(input), 'Staff payment recorded as a Salary expense.'),
       receivePayment: input => commit(() => api.receivePayment(input), 'Payment and receipt saved in SQLite.'),
+      renewMembershipCheckout: async input => {
+        const result = await api.renewMembershipCheckout(input)
+        notify(input.payment ? 'Membership renewed. Payment and receipt saved.' : 'Membership renewed. Invoice saved as unpaid.')
+        await afterCommit()
+        return result
+      },
       renewMembership: input => commit(() => api.renewMembership(input), 'Membership dates and invoice committed in SQLite.'),
       reversePayment: input => commit(() => api.reversePayment(input), 'Payment reversal and allocation releases committed in SQLite.'),
       paymentReceipt: api.paymentReceipt,
@@ -161,7 +169,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
       addPeriod: input => commit(() => api.addPeriod(input)),
       saveProfile: input => commit(() => api.saveProfile(input), 'Gym profile saved in SQLite.'),
       saveProduct: input => commit(() => api.saveProduct(input)),
-      exportBackup: api.exportBackup, previewRestore: api.previewRestore, exportReport: api.exportReport, reportSummary: api.reportSummary,
+      exportBackup: api.exportBackup, previewRestore: api.previewRestore, exportReport: api.exportReport, reportSummary: api.reportSummary, reportDocument: api.reportDocument, saveReportPdf: api.saveReportPdf,
       restoreBackup: async token => {
         const result = await api.restoreBackup(token)
         notify('SQLite backup restored. Recovery copy retained; server reconciliation is required.')

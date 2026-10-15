@@ -1,5 +1,81 @@
 # Core release plan
 
+## Authorized Windows and Linux release 0.1.14 — 2026-10-16
+
+Package the completed reception/dashboard/NFC/PDF/member-table changes as 0.1.14.
+Run final native, packaged-auth, UI and native/server contract checks. Commit the
+reviewed source and immutable version tag, build the signed Windows installer on
+the existing Windows runner and the Arch Linux x64 package locally. Verify source
+versions, installer/update signatures, payloads and SHA-256 files before making
+the release public/latest. Preserve existing production records and release tags;
+no backend deployment or production database changes are included.
+
+## Compact member table and unified Receive — 2026-10-16
+
+Keep three row actions: Receive, Quick look and More. Put renewal inside Receive
+with payment/renewal modes and retain partial collections, dues selection,
+existing credit allocation, unpaid renewal and saved receipts. Move Edit,
+Membership dates/history and permanent deletion into More, retaining native
+permissions and confirmation. Add a checkbox Columns dialog with Apply, Cancel,
+Reset and mandatory Member/Actions fields; save display choices per computer.
+Quick look opens a side panel with profile, membership history, invoices,
+payments/receipts and attendance, using the selected member's latest snapshot.
+
+Implemented. Native column preferences persist separately from business records
+and synchronization, without a schema-12 migration. Checkbox cancellation,
+navigation and separate-process restart, three row actions, all detail tabs,
+nested receipt viewing and unchanged business records pass real native UI
+checks. Browser/UI/PDF checks, native preference tests and strict Clippy pass.
+See STATUS.md for final packaged/preview checks and platform limitations.
+
+## Interactive native feature preview — 2026-10-16
+
+Provide the owner with the actual desktop UI using isolated sample records and
+all reception/dashboard/report changes. Keep production data and packaged login
+unchanged. Add a repeatable `ui:preview` launcher with a marked temporary SQLite
+profile and test-only seeding through real native commands. Verify bundled PDF
+assets and a real Save As export before opening the interactive window.
+
+Implemented the launcher, 24-member sample profile and same-origin PDF asset
+policy. Native Save As produced the named four-page membership register. Full
+native and UI/PDF checks pass. Final native restart checks and normal packaged
+build are recorded in STATUS.md; physical Windows acceptance remains separate.
+
+## Additional total membership details PDF — 2026-10-16
+
+Add a seventh branded report with every current/archived member, original joining
+date, contacts, selected membership dates/status/fee, current account dues and
+credit, summary counts and current-member plan breakdown. Treat it as a current
+snapshot independent of report date filters; retain the existing Membership
+report and all financial/registration/sync behavior. Reuse native Save As.
+Verify complete pagination, exact balances, current/scheduled period precedence,
+archived/unassigned records and preservation of the other reports.
+
+Completed: seventh report, current snapshot semantics, plan breakdown and native
+Save As reuse. Frontend/native report tests, PDF exact totals/65-member pagination
+and strict Clippy pass; the sample PDF was visually reviewed. No production data
+or release changes. See current STATUS.md.
+
+## Authorized reception and reporting improvements — 2026-10-16
+
+Implement shared Renew/Receive member shortcuts and a transactional renewal/payment
+checkout with optional partial payment and unpaid renewal. Replace dashboard storage
+card with real 7/30-day income analytics; scroll every expiring/expired member and
+provide Renew shortcuts. Add Members/Payments filters and ascending/descending sorting
+for names, actual creation dates and relevant amounts. Show live compact NFC reader
+connection status. Export all six reports as branded A4 PDFs through a native Save As
+dialog on every export. Preserve existing financial/date calculations, imports,
+permissions, audit, backup and sync contracts; no production data or release changes.
+Verify checkout rollback/retries and sync, filtered report totals, PDF pagination and
+export cancellation plus frontend/native regression checks.
+
+Completed in source: all reception/dashboard/filter/NFC changes and six PDF exports.
+Browser/packaged builds, native regressions and protocol contracts, PDF content,
+strict Clippy, Linux webview and separate process-restart checks pass. Native
+Save As saving is verified on Linux; manual Cancel and physical Windows/printer acceptance remain;
+Windows cross-compilation is blocked by the missing MSVC `lib.exe` build tool.
+No release or production-data change was made. See current STATUS.md.
+
 ## ACR122U reader detection on Windows and Linux — 2026-10-12
 
 The connected reader is ACS ACR122U (USB 072f:2200). The released app only

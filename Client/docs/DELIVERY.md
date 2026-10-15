@@ -1,10 +1,13 @@
 # Desktop delivery
 
-Version [0.1.12](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.12)
-is published as the latest Windows updater release, with an Arch Linux x86_64
-package. Administrators can enter existing members from paper records with
-original dates, agreed fees, past payments and opening dues. Past payments do not
-create new cash income. See [entry guide](EXISTING_MEMBERS.md).
+Version 0.1.14 is being prepared for Windows x64 and Arch Linux x86_64.
+It includes shared Receive/payment/renewal, three member-row actions, configurable
+checkbox columns, Quick look histories and receipts, dashboard income analytics,
+scrollable expiry lists, compact NFC connection status, and seven PDF reports
+with native Save As and member names in the total membership register. See the
+[reception/report guide](RECEPTION_AND_REPORTS.md). Existing paper records,
+balances, receipts and schema-12 synchronization are preserved. Publication
+follows Windows CI and signed-installer/Linux-package verification.
 Valid Administrator sign-in automatically approves ordinary computers.
 Profiles revoked by the approved production reset are recovered during online
 sign-in: native code preserves a validated durable backup, enrolls a fresh
@@ -24,7 +27,7 @@ gym registration remain. A protected pre-reset backup is retained privately;
 the other gyms were left unchanged. The six old computer registrations were
 revoked so their local test history cannot upload into the clean production gym.
 
-Install version 0.1.12 and sign in online with the retained Administrator account.
+Install version 0.1.14 and sign in online with the retained Administrator account.
 For a reset-marked profile, the app retains the old database in a validated backup
 and reports its path after recovery. Keep that backup. See
 [production reset recovery](PRODUCTION_RESET.md). Configure the gym profile,
@@ -41,19 +44,19 @@ needed on the destination computer. The signed updater is available in
 Settings → Application updates. Its signature is checked with the existing app
 public key; no Authenticode publisher certificate is configured.
 
-Windows files are also retained locally under `Client/dist-windows/v0.1.12/`,
+Windows files are also retained locally under `Client/dist-windows/v0.1.14/`,
 with `SHA256SUMS`, `latest.json`, the updater signature and `VERIFICATION.json`.
 See [Windows installation and builds](WINDOWS_INSTALLER.md).
 
 The Linux package is
-`Client/dist-linux/v0.1.12/armstrong-fitness-0.1.12-1-x86_64.pkg.tar.zst`.
+`Client/dist-linux/v0.1.14/armstrong-fitness-0.1.14-1-x86_64.pkg.tar.zst`.
 The release includes `SHA256SUMS-LINUX`, `VERIFICATION-LINUX.json` and
 `BUILD-INFO-LINUX.json`. Update Arch fully before installing:
 
 ```sh
 sha256sum -c SHA256SUMS-LINUX
 sudo pacman -Syu
-sudo pacman -U ./armstrong-fitness-0.1.12-1-x86_64.pkg.tar.zst
+sudo pacman -U ./armstrong-fitness-0.1.14-1-x86_64.pkg.tar.zst
 armstrong-fitness
 ```
 
@@ -64,10 +67,10 @@ read and write from any valid enrolled computer.
 
 ## Source and deployment
 
-The immutable release tag `v0.1.12` selects source commit
-`49191600d3b21213f7a386c5ccdbc741cd7ef100`. The Windows workflow builds a draft
-release from that tag; publication follows installer/signature checks. Existing
-release tags and packages remain unchanged.
+The immutable release tag `v0.1.14` selects the reviewed 0.1.14 source. The
+Windows workflow builds a draft release from that tag; publication follows
+installer/signature and Linux package checks. Existing release tags and packages
+remain unchanged. Build verification files record the exact source commit.
 
 The deployed Render service uses root directory `server`, restricted runtime
 database credentials and verified TLS. Its build/start commands are:

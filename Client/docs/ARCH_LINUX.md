@@ -1,11 +1,14 @@
 # Arch Linux x86_64 desktop
 
-Version 0.1.12 adds Administrator-only **Members → Add existing member** for
-paper records. It preserves original dates, agreed fees and past payments,
-creating opening invoices only for unpaid balances. Past payments do not add
-new cash income. See [existing-member entry](EXISTING_MEMBERS.md). Deploy the
-updated schema-12 API to prevent older clients from billing a paper period twice;
-no database migration is needed for this feature.
+Version 0.1.14 adds the shared Receive/payment/renewal window, three member-row
+actions, configurable checkbox columns and Quick look with member histories and
+receipts. The dashboard has income analytics and complete scrollable expiry
+lists; NFC attendance uses compact connection indicators. All seven reports
+export branded PDFs through native Save As, including total membership details
+with member names. See [reception and reports](RECEPTION_AND_REPORTS.md).
+
+Existing-member paper entry, original dates/payments and opening dues are retained;
+prior payments do not add new cash income. No business schema migration is needed.
 
 Valid Administrator sign-in approves the current computer.
 Profiles marked by the approved production reset recover automatically after a
@@ -25,14 +28,14 @@ libraries must be kept together; this build used glibc 2.44 and WebKitGTK 4.1.
 
 ```sh
 sudo pacman -Syu
-sudo pacman -U ./armstrong-fitness-0.1.12-1-x86_64.pkg.tar.zst
+sudo pacman -U ./armstrong-fitness-0.1.14-1-x86_64.pkg.tar.zst
 armstrong-fitness
 ```
 
 The package declares its GTK/WebKitGTK, curl and libsecret dependencies.
 ACR122U/PC/SC support in the reader fix also needs the optional `pcsclite` and
 `ccid` packages and an active `pcscd.socket`. See [reader setup](NFC_READER.md);
-the published 0.1.12 package still has the keyboard-only reader path.
+this package includes the native PC/SC reader path and retains keyboard/HID entry.
 Linux sign-in requires an unlocked persistent Secret Service default collection
 (for example GNOME Keyring). Passwords/device secrets stay in native HTTPS/OS
 storage; they are not placed in process arguments, the frontend or a packaged

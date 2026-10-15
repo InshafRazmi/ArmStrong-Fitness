@@ -43,16 +43,21 @@ mod operations;
 mod registration;
 pub use existing_members::ExistingMemberInput;
 pub use finance::{
-    AllocationInput, InvoiceInput, ReceivePaymentInput, RenewalInput, ReversalInput,
+    AllocationInput, InvoiceInput, ReceivePaymentInput, RenewalCheckoutInput, RenewalInput,
+    RenewalPayment, ReversalInput,
 };
 pub use registration::RegisterMemberInput;
 mod recovery;
+mod report_files;
 mod reports;
+mod ui_preferences;
 pub use operations::{
     AttendanceInput, ExpenseInput, PaymentInput, ProductInput, ProfileInput, SaleInput, StockInput,
 };
 pub use recovery::BackupEnvelope;
+pub use report_files::{decode_report_pdf, report_filename};
 pub use reports::ReportRange;
+pub use ui_preferences::MemberTablePreferences;
 
 const SCHEMA_VERSION: i64 = 12;
 type Result<T> = std::result::Result<T, String>;

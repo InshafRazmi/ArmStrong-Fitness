@@ -965,27 +965,26 @@ fn setup_operations(store: &mut Store) -> (String, String) {
     let member = snap["members"][0]["id"].as_str().unwrap().to_string();
     let plan = snap["plans"][0]["id"].as_str().unwrap().to_string();
     let renewal = store
-        .renew_membership(RenewalInput {
-            request_id: id(),
-            member_id: member.clone(),
-            plan_id: plan,
-            plan_version: 1,
-            expected_last_period_id: registration["membershipPeriodId"]
-                .as_str()
-                .map(str::to_owned),
-            starts_on: "2026-10-05".into(),
-            ends_on: "2026-11-04".into(),
+        .renew_membership_checkout(RenewalCheckoutInput {
+            renewal: RenewalInput {
+                request_id: id(),
+                member_id: member.clone(),
+                plan_id: plan,
+                plan_version: 1,
+                expected_last_period_id: registration["membershipPeriodId"]
+                    .as_str()
+                    .map(str::to_owned),
+                starts_on: "2026-10-05".into(),
+                ends_on: "2026-11-04".into(),
+            },
+            payment: Some(RenewalPayment {
+                amount_minor: 300_000,
+                method: "Cash".into(),
+                invoice_ids: vec![],
+            }),
         })
         .unwrap();
-    let payment = store
-        .receive_payment(ReceivePaymentInput {
-            request_id: id(),
-            member_id: member.clone(),
-            amount_minor: 300_000,
-            method: "Cash".into(),
-            invoice_id: Some(renewal["invoiceId"].as_str().unwrap().into()),
-        })
-        .unwrap();
+    let payment = json!({"id":renewal["paymentId"]});
     store
         .record_attendance(AttendanceInput {
             request_id: id(),

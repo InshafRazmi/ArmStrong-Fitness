@@ -8,8 +8,13 @@ import { MemberRemovalDialog } from '../desktop/MemberRemovalDialog';
 import { MembershipDatesModal } from '../desktop/MembershipDatesModal';
 import { DesktopPaymentsPage } from "../desktop/DesktopPaymentsPage";
 import { ExistingMemberDialog } from '../desktop/ExistingMemberDialog';
+import { MemberTable } from '../components/MemberTable';
+import { MemberColumnsDialog } from '../components/MemberColumnsDialog';
+import { MemberQuickLook } from '../components/MemberQuickLook';
+import { defaultMemberColumns, validMemberColumns, type MemberColumnKey } from '../utils/memberTable';
 import { displayDate, money } from "../utils/format";
-import { colomboToday, membershipDaysRemaining, membershipEndDate } from '../utils/membership';
+import { colomboToday, membershipEndDate } from '../utils/membership';
+import { filterMembers, type SortDirection } from '../utils/reception';
 import { useNfcReader } from '../desktop/useNfcReader';
 
 const blank = {
@@ -28,21 +33,28 @@ const blank = {
        trainerVersion: null as number | null,
 };
 
-function RemainingDays({ member, today }: { member: Member; today: string }) {
-       const days = member.active === false ? null : membershipDaysRemaining(member.expiry, today, member.membershipStartsOn);
-       return <div className={`membership-days ${days === null ? 'unassigned' : days === 0 ? 'expired' : member.status === 'Scheduled' ? 'scheduled' : days <= 8 ? 'expiring' : ''}`}>
-              <b>{days === null ? '—' : `${days} day${days === 1 ? '' : 's'}`}</b>
-              {member.status === 'Scheduled' && member.membershipStartsOn
-                     ? <small>Starts {displayDate(member.membershipStartsOn)}</small>
-                     : days === 1 && member.expiry === today ? <small>Expires today</small> : null}
-       </div>;
-}
-
 export function MembersPage() {
        const [receiveFor, setReceiveFor] = useState<string | null>(null);
+       const [quickLookId, setQuickLookId] = useState<string | null>(null);
+       const [showColumns, setShowColumns] = useState(false);
+       const [columns, setColumns] = useState<MemberColumnKey[]>(defaultMemberColumns);
+       const [columnsLoading, setColumnsLoading] = useState(false);
+       const [columnsError, setColumnsError] = useState('');
        const [receiveNow, setReceiveNow] = useState(false);
        const [addingExisting, setAddingExisting] = useState(false);
        const { data, addMember, updateMember, notify, desktop } = useGym();
+       const readColumns = desktop?.memberTablePreferences;
+       useEffect(() => {
+              if (!readColumns) return;
+              let active=true;
+              setColumnsLoading(true);
+              void readColumns().then(saved => {
+                     if (!validMemberColumns(saved.columns)) throw new Error('Saved column preferences are invalid. Choose the columns again.');
+                     if (active) { setColumns(saved.columns); setColumnsError(''); }
+              }).catch(error => { if (active) setColumnsError(error instanceof Error ? error.message : String(error)); })
+                .finally(() => { if (active) setColumnsLoading(false); });
+              return () => { active=false; };
+       }, [readColumns]);
        const [browserToday, setBrowserToday] = useState(colomboToday);
        const today = desktop?.snapshot?.today ?? browserToday;
        useEffect(() => {
@@ -59,6 +71,11 @@ export function MembersPage() {
        const [busy, setBusy] = useState(false);
        const [error, setError] = useState("");
        const [q, setQ] = useState("");
+       const [statusFilter, setStatusFilter] = useState('');
+       const [planFilter, setPlanFilter] = useState('');
+       const [balanceFilter, setBalanceFilter] = useState('');
+       const [sort, setSort] = useState('name');
+       const [direction, setDirection] = useState<SortDirection>('asc');
        const [editing, setEditing] = useState<Member | null>(null);
        const [adding, setAdding] = useState(false);
        const [form, setForm] = useState(blank);
@@ -74,15 +91,7 @@ export function MembersPage() {
        const [scanning, setScanning] = useState(false);
        const [scanComplete, setScanComplete] = useState(false);
        const nfcRef = useRef<HTMLInputElement>(null);
-       const rows = useMemo(
-              () =>
-                     memberRows.filter((m) =>
-                            (m.name + m.id + m.phone + m.plan)
-                                   .toLowerCase()
-                                   .includes(q.toLowerCase()),
-                     ),
-              [q, memberRows],
-       );
+       const rows = useMemo(() => filterMembers(memberRows, desktop?.snapshot ?? undefined, {query:q,status:statusFilter,plan:planFilter,balance:balanceFilter,sort,direction}), [memberRows,desktop?.snapshot,q,statusFilter,planFilter,balanceFilter,sort,direction]);
        const close = () => {
               if (busy) return;
               setError("");
@@ -175,6 +184,11 @@ export function MembersPage() {
        return (
               <>
                      {desktop && receiveFor && <DesktopPaymentsPage receiveFor={receiveFor} onClose={() => setReceiveFor(null)}/>}
+                     {quickLookId && <MemberQuickLook memberId={quickLookId} onClose={() => setQuickLookId(null)} onEdit={member => { setQuickLookId(null); openEdit(member); }} onReceive={id => { setQuickLookId(null); setReceiveFor(id); }} onHistory={member => { setQuickLookId(null); setPeriodMember(member); }}/>}
+                     {showColumns && <MemberColumnsDialog columns={columns} desktop={!!desktop} onClose={() => setShowColumns(false)} onApply={async selected => {
+                            if (desktop) await desktop.saveMemberTablePreferences({version:1,columns:selected});
+                            setColumns(selected); setColumnsError('');
+                     }}/>}
                      <PageHeader
                             title="Members"
                             subtitle="Register, search and manage member records"
@@ -183,6 +197,7 @@ export function MembersPage() {
                      />
                      {desktop && !desktop.snapshot!.removalAuthorization.allowed && <p className="form-note">{desktop.snapshot!.removalAuthorization.reason}</p>}
                      <div className="toolbar">
+                            <button className="secondary" disabled={columnsLoading} onClick={() => setShowColumns(true)}>Columns</button>
                             {desktop && <button className="secondary" disabled={!desktop.snapshot!.removalAuthorization.allowed} onClick={() => setAddingExisting(true)}>Add existing member</button>}
                             {desktop && desktop.snapshot!.members.some(member => !member.active) && <button className="secondary" onClick={() => setShowHistory(!showHistory)}>{showHistory ? 'Show current members' : 'Show past members'}</button>}
                             <label className="search grow">
@@ -194,97 +209,19 @@ export function MembersPage() {
                                    />
                             </label>
                      </div>
-                     <div className="card table-card members-table">
-                            <table>
-                                   <thead>
-                                          <tr>
-                                                 <th>Member</th>
-                                                 <th>Phone</th>
-                                                 <th>Gender</th>
-                                                 <th>NFC card</th>
-                                                 <th>Membership</th>
-                                                 <th>Expiry</th>
-                                                 <th>Remaining days</th>
-                                                 <th>Status</th>
-                                                 {desktop && <th>Due to pay</th>}
-                                                 <th></th>
-                                          </tr>
-                                   </thead>
-                                   <tbody>
-                                          {rows.map((m) => (
-                                                 <tr key={m.id}>
-                                                        <td>
-                                                               <div className="person">
-                                                                      <span className="avatar tiny">
-                                                                             {
-                                                                                    m.initials
-                                                                             }
-                                                                      </span>
-                                                                      <span>
-                                                                             <b>
-                                                                                    {
-                                                                                           m.name
-                                                                                    }
-                                                                             </b>
-                                                                             <small>
-                                                                                    {
-                                                                                           m.id
-                                                                                    }
-                                                                             </small>
-                                                                      </span>
-                                                               </div>
-                                                        </td>
-                                                        <td>{m.phone}</td>
-                                                        <td>{m.gender ?? 'Unspecified'}</td>
-                                                        <td>
-                                                               {m.nfcId ||
-                                                                      "Not linked"}
-                                                        </td>
-                                                        <td>{m.plan}</td>
-                                                        <td>
-                                                               {displayDate(
-                                                                      m.expiry,
-                                                               )}
-                                                        </td>
-                                                        <td><RemainingDays member={m} today={today}/></td>
-                                                        <td>
-                                                               <span
-                                                                      className={
-                                                                             m.status ===
-                                                                             "Active"
-                                                                                    ? "tag green"
-                                                                                    : m.status === "Expired" ? "tag red" : "tag amber"
-                                                                      }
-                                                               >
-                                                                      {m.status}
-                                                               </span>
-                                                        </td>
-                                                        {desktop && <td><span className={(desktop.snapshot!.financialAccounts.find(a => a.memberId === m.id)?.outstandingMinor ?? 0) > 0 ? 'tag amber' : 'tag green'}>{money((desktop.snapshot!.financialAccounts.find(a => a.memberId === m.id)?.outstandingMinor ?? 0) / 100)}</span></td>}
-                                                        <td>
-                                                               <div className="member-actions">
-                                                               {desktop && m.active !== false && <button className="primary compact" aria-label="Receive payment" title="Receive payment" onClick={() => setReceiveFor(m.id)}><Icon name="money" size={12}/>Receive</button>}
-                                                               <button
-                                                                      className="secondary compact"
-                                                                      disabled={m.active === false}
-                                                                      onClick={() =>
-                                                                             openEdit(
-                                                                                    m,
-                                                                             )
-                                                                      }
-                                                               >
-                                                                      Edit
-                                                               </button>
-                                                               {desktop && <><button className="secondary compact" onClick={() => setPeriodMember(m)}>{m.active === false ? 'Membership history' : 'Membership dates'}</button>
-                                                               <button className="secondary compact danger-action" onClick={() => setRemoval(m)}>Delete permanently</button>
-                                                               </>}
-                                                               </div>
-                                                        </td>
-                                                 </tr>
-                                          ))}
-                                   </tbody>
-                            </table>
-                            {!rows.length && <p className="foundation-empty">{q ? "No matching members." : showHistory ? "No past members." : "No members recorded. Add your first member."}</p>}
+                     {columnsError && <p className="form-note" role="status">{columnsError} The default columns remain available.</p>}
+                     <div className="toolbar reception-filters" role="group" aria-label="Member filters and sorting">
+                            <label><span>Membership status</span><select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All statuses</option>{['Active','Expiring','Expired','Scheduled','Frozen','No membership',...(showHistory ? ['Archived'] : [])].map(status => <option key={status}>{status}</option>)}</select></label>
+                            <label><span>Plan</span><select value={planFilter} onChange={e => setPlanFilter(e.target.value)}><option value="">All plans</option>{[...new Set(memberRows.map(m => m.plan))].sort().map(plan => <option key={plan}>{plan}</option>)}</select></label>
+                            {desktop && <label><span>Payment balance</span><select value={balanceFilter} onChange={e => setBalanceFilter(e.target.value)}><option value="">All balances</option><option value="due">Has unpaid dues</option><option value="clear">No unpaid dues</option><option value="credit">Has credit</option></select></label>}
+                            <label><span>Sort by</span><select value={sort} onChange={e => setSort(e.target.value)}><option value="name">Name</option>{desktop && <option value="createdAt">Created date</option>}<option value="expiry">Expiry date</option>{desktop && <option value="amount">Amount due</option>}</select></label>
+                            <label><span>Order</span><select value={direction} onChange={e => setDirection(e.target.value as SortDirection)}><option value="asc">{sort === 'name' ? 'A–Z' : sort === 'amount' ? 'Lowest first' : 'Oldest first'}</option><option value="desc">{sort === 'name' ? 'Z–A' : sort === 'amount' ? 'Highest first' : 'Newest first'}</option></select></label>
+                            <button className="secondary compact" onClick={() => {setQ('');setStatusFilter('');setPlanFilter('');setBalanceFilter('');setSort('name');setDirection('asc')}}>Reset filters</button>
+                            <span className="filter-count" role="status">{rows.length} of {memberRows.length} members</span>
                      </div>
+                     <MemberTable rows={rows} columns={columns} snapshot={desktop?.snapshot ?? undefined} today={today}
+                            empty={q ? 'No matching members.' : showHistory ? 'No past members.' : 'No members recorded. Add your first member.'}
+                            onReceive={setReceiveFor} onQuickLook={setQuickLookId} onEdit={openEdit} onHistory={setPeriodMember} onDelete={setRemoval}/>
                      {removal && <MemberRemovalDialog member={removal} onClose={() => setRemoval(null)}/>}
                      {(adding || editing) && (
                             <Modal

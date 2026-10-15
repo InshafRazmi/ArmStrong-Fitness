@@ -4,6 +4,8 @@ import type { MemberRemovalInput, ExpenseVoidInput, AllocationInput, InvoiceInpu
 export type NewMember = {gender?: import("../types/domain").Gender;trainerId?: string | null; trainerVersion?: number | null} & Pick<Member, 'name' | 'phone' | 'email' | 'plan' | 'expiry' | 'nfcId'> & import('../desktop/api').RegisterMemberInput
 type WriteResult = void | Promise<void>
 export interface DesktopData {
+  memberTablePreferences: () => Promise<import('../desktop/api').MemberTablePreferences>
+  saveMemberTablePreferences: (preferences: import('../desktop/api').MemberTablePreferences) => Promise<import('../desktop/api').MemberTablePreferences>
   registerExistingMember: (input: import('../desktop/api').ExistingMemberInput) => Promise<void>
   previewBusinessRetry: (batchId: string) => Promise<import('../desktop/api').BusinessRetryPreview>
   retryBusinessTransaction: (input: {requestId: string;batchId: string;fingerprint: string}) => Promise<void>
@@ -26,6 +28,7 @@ export interface DesktopData {
   createInvoice: (input: InvoiceInput) => Promise<void>
   allocatePayment: (input: AllocationInput) => Promise<void>
   receivePayment: (input: ReceivePaymentInput) => Promise<void>
+  renewMembershipCheckout: (input: import('../desktop/api').RenewalCheckoutInput) => Promise<import('../desktop/api').WriteOutcome & { paymentId?: string; receiptNumber?: string }>
   renewMembership: (input: RenewalInput) => Promise<void>
   reversePayment: (input: ReversalInput) => Promise<void>
   paymentReceipt: (paymentId: string) => Promise<ReceiptDocument>
@@ -39,6 +42,8 @@ export interface DesktopData {
   exportBackup: () => Promise<FileResult>
   previewRestore: (input: BackupEnvelope) => Promise<RestorePreview>
   restoreBackup: (token: string) => Promise<RestoreResult>
+  reportDocument: (kind: string, range: ReportRange) => Promise<import('../desktop/api').ReportDocument>
+  saveReportPdf: (pdfBase64: string, suggestedName: string) => Promise<FileResult | null>
   exportReport: (kind: string, range?: ReportRange) => Promise<FileResult>
   reportSummary: (range: ReportRange) => Promise<ReportSummary>
 }
