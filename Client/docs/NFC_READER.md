@@ -2,8 +2,9 @@
 
 The connected reader is **ACS ACR122U**, USB `072f:2200`. It communicates through
 PC/SC rather than typing like a keyboard. Versions 0.1.13 and 0.1.14 include
-native PC/SC reader support. Windows version 0.1.15 adds attendance on every page;
-it is being packaged and verified. Published 0.1.14 remains unchanged.
+native PC/SC reader support. Published and verified Windows version
+[0.1.15](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.15)
+adds attendance on every page. Published 0.1.14 remains unchanged.
 
 The updated app detects compatible PC/SC readers, shows their actual names and
 connection errors under **Settings → NFC reader**, and offers a read-only test.

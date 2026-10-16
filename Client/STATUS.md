@@ -1,18 +1,35 @@
 # Status — 2026-10-16
 
-## Current update: authorized Windows 0.1.15 release preparation
+## Current update: Windows 0.1.15 published and verified
 
-The owner requests building and releasing Windows with the completed app-wide
-NFC attendance and removed shared-header connection indicator. Version 0.1.15
-is prepared across manifests/lockfiles and the source package recipe. The Windows
-runner retains native business/authorization, HTTPS, packaged Auth, server/native
-contract and interface/PDF checks. Tag releases build the signed installer in the
-signing step; standalone unsigned builds remain for acceptance-only runs.
-Publication follows final local checks and Windows artifact/signature verification.
-The repository remains private: downloads require a GitHub account with access,
-and the current anonymous updater endpoint remains unavailable. No backend,
-production database or previous release changes are included. The latest Linux
-package remains 0.1.14; this request covers Windows.
+[Windows 0.1.15](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.15)
+was published as latest on 2026-10-16 at 04:35:59 UTC. It includes app-wide NFC
+attendance and the requested shared-header connection-indicator removal.
+The immutable tag selects `6f3cd9f6d86be93b624579d37e916fd47d585b28`.
+[Windows CI](https://github.com/InshafRazmi/ArmStrong-Fitness/actions/runs/38846801218)
+passes: 247 native business/authorization tests (one ignored), 27 packaged Auth
+tests, real system HTTPS probes, server/native compatibility and interface/NFC/
+seven-PDF checks. Tag releases build once in the signing step; acceptance-only
+runs retain the standalone unsigned build.
+
+The verified installer is `ArmStrong.Fitness_0.1.15_x64-setup.exe`, 225,998,695
+bytes, SHA-256 `fffa072453de3586573dc4d2fabfea0aebf0023419aadab551b6a95c1f572bbc`.
+Updater verification passes with the existing app public key and rejects a
+modified installer. NSIS integrity, the exact nine-file payload, font license,
+x64/version, static C runtime, native commands, embedded WebView2 and exclusion
+of preview/smoke hooks pass. `latest.json` selects 0.1.15 for both Windows
+platform keys. All six published asset sizes and GitHub SHA-256 digests match
+the checked copies under `Client/dist-windows/v0.1.15/`, including `SHA256SUMS`,
+`VERIFICATION.json` and `BUILD-INFO-WINDOWS.json`.
+
+The repository remains private. Downloads require a signed-in GitHub account
+with repository access; anonymous installer and configured updater requests
+both return HTTP 404. Repository visibility and updater URL are unchanged.
+All ten 0.1.14 assets, their IDs/digests and publication time are unchanged;
+the latest Linux package remains 0.1.14. No backend deployment or production
+database changes were made. No Authenticode publisher certificate is configured;
+physical Windows installation, reader/card, speaker and printer acceptance
+remain separate from automated verification.
 
 Final local 0.1.15 checks pass: matching manifest/lockfile/native/source-package
 versions; browser and packaged-only frontend builds; Windows public-settings
@@ -22,7 +39,7 @@ restart suite passes, including all ten-page NFC saves with simulated reader
 snapshots, typed retry identity, read-only/sign-out cleanup and existing business/
 receipt/report/backup checks. The normal packaged-auth native build passes and
 excludes sample/smoke hooks. Windows CI, final installer verification and release
-publication remain next.
+publication are complete as recorded above.
 
 ## Current update: interactive NFC demonstration opened
 

@@ -8,7 +8,7 @@ local changes for real synchronization after reconnect.
 
 ## Current packaging milestone
 
-Version 0.1.15 is being prepared for the signed Windows release. NFC attendance
+Version 0.1.15 is published as the latest verified Windows release. NFC attendance
 works on Dashboard and every page while signed in with attendance access; the
 saved member/staff confirmation appears above the current page. The shared header
 has no NFC status indicator. Connection details stay on NFC Attendance and in
@@ -23,7 +23,7 @@ The named total membership register is included. See
 [reception and reports](RECEPTION_AND_REPORTS.md). Existing paper entries,
 financial history and schema-12 synchronization are preserved; no business
 migration is introduced by these changes. Windows CI and installer/signature
-checks precede publication. The repository is currently private: download manually from the
+checks pass. The repository is currently private: download manually from the
 [release](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.15)
 while signed into an account with access. Anonymous downloads and the configured
 in-app updater return HTTP 404. Repository visibility is unchanged while the
@@ -38,9 +38,13 @@ with a durable validated backup before atomic replacement. See
 retained, and session renewal cannot replace local data. New computers can
 install and sign in normally. Both the deployed API's HTTP-200 directive and the
 updated API's HTTP-403 envelope are supported.
-The release workflow runs Windows native/Auth/protocol/UI checks before creating
-the signed installer. Verify its signature/payload and updater manifest, then
-attach SHA256SUMS and VERIFICATION.json before publication. Physical Windows installation and hardware interaction
+The release workflow passed Windows native/Auth/protocol/UI checks before creating
+the installer and updater signature. The published installer, payload and updater
+manifest were verified, and SHA256SUMS, VERIFICATION.json and BUILD-INFO-WINDOWS.json
+are attached. All six published asset sizes/digests match local verified copies.
+The installer is 225,998,695 bytes; SHA-256
+`fffa072453de3586573dc4d2fabfea0aebf0023419aadab551b6a95c1f572bbc`.
+No Authenticode publisher certificate is configured. Physical Windows installation and hardware interaction
 remain separate acceptance, along with Administrator sign-in on the affected
 computer; older packages described below are historical builds.
 

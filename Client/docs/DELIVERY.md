@@ -1,6 +1,6 @@
 # Desktop delivery
 
-Windows version 0.1.15 is being prepared for publication. It adds NFC attendance
+Windows version 0.1.15 is published and verified. It adds NFC attendance
 from Dashboard and every page, with saved-event confirmation above the current
 screen. The shared header has no NFC connection indicator; status stays on NFC
 Attendance and in reader settings. Card linking/testing takes priority over
@@ -14,8 +14,8 @@ checkbox columns, Quick look histories and receipts, dashboard income analytics,
 scrollable expiry lists, compact NFC connection status, and seven PDF reports
 with native Save As and member names in the total membership register. See the
 [reception/report guide](RECEPTION_AND_REPORTS.md). Existing paper records,
-balances, receipts and schema-12 synchronization are preserved. Publication of
-Windows 0.1.15 follows Windows CI and installer/updater-signature verification.
+balances, receipts and schema-12 synchronization are preserved. Windows 0.1.15
+passes Windows CI and installer/updater-signature verification.
 
 **Download access:** the GitHub repository is currently private. Download from
 the [Windows release](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.15)
@@ -63,7 +63,7 @@ currently inaccessible private release endpoint. The release's updater signature
 was verified with the existing app public key; no Authenticode publisher
 certificate is configured.
 
-Verified Windows files will be retained locally under `Client/dist-windows/v0.1.15/`,
+Verified Windows files are retained locally under `Client/dist-windows/v0.1.15/`,
 with `SHA256SUMS`, `latest.json`, the updater signature and `VERIFICATION.json`.
 See [Windows installation and builds](WINDOWS_INSTALLER.md).
 
@@ -86,9 +86,10 @@ read and write from any valid enrolled computer.
 
 ## Source and deployment
 
-The new immutable tag `v0.1.15` selects the reviewed Windows release source.
-The Windows workflow builds a signed draft from that tag; publication follows
-installer/signature checks. Existing release tags and packages remain unchanged,
+The immutable tag `v0.1.15` selects Windows release source commit
+`6f3cd9f6d86be93b624579d37e916fd47d585b28`. The Windows workflow succeeded and
+the release was published as latest after installer/signature checks. All six
+published asset sizes/digests match verified copies. Prior tags and packages remain unchanged,
 including the 0.1.14 Linux package. Build verification files record the exact
 source commit.
 

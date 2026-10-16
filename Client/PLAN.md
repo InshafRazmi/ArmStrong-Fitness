@@ -14,9 +14,12 @@ publication. Keep repository visibility unchanged and document private-download/
 updater access. No backend deployment or production data changes; no new Linux
 package is requested for this milestone.
 
-Final local 0.1.15 frontend/interface/NFC/PDF, Windows-settings, native webview/
-restart and normal packaged-auth builds pass. Commit/tag this reviewed source,
-then verify the Windows CI artifact before publishing. See STATUS.md.
+Completed: local frontend/interface/NFC/PDF, Windows-settings, native webview/
+restart and normal packaged-auth builds pass. Immutable tag `v0.1.15` selects
+`6f3cd9f6d86be93b624579d37e916fd47d585b28`; Windows CI and installer/updater
+signature, payload and checksum checks pass. Published as latest with all six
+asset sizes/digests verified. Private download/updater limitations are documented;
+all ten 0.1.14 assets and production data are preserved. See STATUS.md.
 
 ## Interactive NFC demonstration across pages — 2026-10-16
 
@@ -60,8 +63,9 @@ shared-reader regressions pass. Real Linux webview/restart acceptance passes;
 simulated hardware snapshots drive real SQLite attendance writes on all ten
 pages, with capture/test priority, focus preservation, busy navigation, unknown
 card refusal and access cleanup verified. The final normal packaged-auth build
-passes and excludes test hooks. A new installer and physical Windows/reader acceptance
-remain; production data and published packages are preserved.
+passes and excludes test hooks. The new Windows installer is published as 0.1.15;
+physical Windows/reader acceptance remains. Production data and prior packages
+are preserved.
 
 ## Authorized Windows and Linux release 0.1.14 — 2026-10-16
 
