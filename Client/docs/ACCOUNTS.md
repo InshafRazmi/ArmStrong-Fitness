@@ -1,6 +1,9 @@
 # Application account access
 
 The approved `armstrong@gmail.com` account is the Administrator for ArmStrong.
+`armstaff@gmail.com` is confirmed and approved as **ArmStrong Staff**, a Standard
+user. Its password is the one configured in Supabase Auth; approval does not
+change it. The live API advertises the required account-policy version.
 Other approved gym logins are displayed as **Standard user**. The existing
 protocol/database role is called `Reception`; it creates no employee, trainer,
 salary or staff-attendance profile.
@@ -79,8 +82,9 @@ download before Standard users save changes. Card UIDs never grant app access.
 The source change requires server migration **12**,
 `20261016100913_restricted_application_accounts.sql`, and the updated API.
 Migration 12 is applied and restricted-runtime readiness verified in production
-as of 2026-10-16. Account selection/approval and Render API deployment remain
-pending; the Windows 0.1.16 installer is being prepared.
+as of 2026-10-16. The selected account is approved and the live API advertises
+`accountPolicyVersion: 1`. Arch Linux 0.1.16 is built/verified under
+`Client/dist-linux/v0.1.16/`; Windows 0.1.16 packaging is in progress.
 The private per-gym account policy binds the actual owner identity and confirmed
 email; unrelated gyms retain their existing policy. Finance protocol/native
 SQLite schema stays **12** and existing business data is retained.

@@ -1,10 +1,12 @@
 # Desktop delivery
 
-Standard-user access is prepared in version 0.1.16 source. Production migration
-12 is applied and restricted-runtime checks pass. Account email/approval, updated
-Render API deployment and a verified new Windows installer remain pending.
-See [application accounts](ACCOUNTS.md); the published versions below retain
-Administrator-only desktop login.
+Standard-user access is ready in the verified Arch Linux 0.1.16 package under
+`Client/dist-linux/v0.1.16/`. Production migration 12 is applied, restricted-runtime
+checks pass, `armstaff@gmail.com` is approved as Standard, and the live API reports
+account policy version 1. Sign in/synchronize as Administrator before using the
+Standard account on a workstation. Windows 0.1.16 packaging remains in progress;
+the new release is still a draft. See [application accounts](ACCOUNTS.md).
+The older published versions below retain Administrator-only desktop login.
 
 Windows version 0.1.15 is published and verified. It adds NFC attendance
 from Dashboard and every page, with saved-event confirmation above the current

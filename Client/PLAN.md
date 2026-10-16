@@ -2,6 +2,11 @@
 
 ## Standard-user rollout — 2026-10-16
 
+`armstaff@gmail.com` is approved as Standard and the live API now advertises
+`accountPolicyVersion: 1`. The owner additionally requested the Linux version.
+Build/verify Arch x86_64 0.1.16 alongside Windows 0.1.16, preserve prior releases
+and the immutable application tag, then complete destination login acceptance.
+
 Production migration 12 and restricted-runtime readiness are verified; business
 record/operation/journal/device counts are unchanged. Fresh native, server,
 interface, rolled-back PostgreSQL and real Linux restart acceptance pass.

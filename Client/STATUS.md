@@ -1,5 +1,39 @@
 # Status — 2026-10-16
 
+## Current rollout: armstaff approved; live API capability verified; Linux requested
+
+The owner selected `armstaff@gmail.com` for the non-admin account. Its existing
+Supabase Auth identity is confirmed and is now approved as **ArmStrong Staff**,
+protocol role `Reception` / displayed **Standard user**, through the private
+owner-side SQL function. Post-approval checks verify it is active and Standard;
+`armstrong@gmail.com` remains the only Administrator. No password was read or
+changed, no employee profile/device was created, and counts remain 950 business
+rows, 162 operations, 162 journal entries and 12 device registrations.
+
+The live Render `/v2/health` now returns `accountPolicyVersion: 1` alongside
+`businessSchemaVersion: 12`. This verifies the needed public API capability;
+Render account access and its exact deployed commit are not independently
+available in this session. Existing account approval and migration 12 are ready.
+Actual sign-in using the user's password remains a destination-computer check.
+
+The owner additionally requested Linux 0.1.16. The Arch x86_64 package is built
+and verified under `Client/dist-linux/v0.1.16/`, with the same immutable
+application source as `v0.1.16`. Its updated installation guide reflects Standard
+login and current NFC behavior. The package is 10,400,425 bytes, SHA-256
+`1f3af22fe9ec69da386ec7726594952b9995a447342fc589ad84eedadcbc8a43`.
+Archive integrity/allowlist, package version, exact stripped native payload,
+launcher/icon/guide/font license, build-host runtime resolution, operational
+account command markers and exclusion of smoke hooks pass. Separate checksum,
+build and verification reports are retained beside it.
+
+The four Linux files are attached to the `v0.1.16` draft release. Windows workflow
+38896676867 remains in progress; it has passed native, packaged-auth, API-contract
+and UI checks and is preparing the pinned installer builder. The new release is
+not published as latest while Windows packaging/verification remain incomplete.
+Prior releases/tags remain unchanged, and private-download/updater limitations
+still apply. On the destination, install the Linux package, sign in/synchronize
+as Administrator first, then sign out and use the approved Standard account.
+
 ## Current rollout: Standard-user production policy applied; account/API activation pending
 
 The owner authorized finishing Standard-user access first. Production migration

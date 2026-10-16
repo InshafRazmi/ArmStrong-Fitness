@@ -1,9 +1,23 @@
 # Arch Linux x86_64 desktop
 
-Version 0.1.14 adds the shared Receive/payment/renewal window, three member-row
+Version 0.1.16 adds approved Standard-user accounts. `armstaff@gmail.com` is
+approved for member registration/editing, payments/receipts, renewals and
+NFC/manual attendance. Financial dashboard totals/charts, private modules,
+reports, backups, price changes, reversals and deletion require the Administrator.
+The sole Administrator remains `armstrong@gmail.com`. Server migration 12 is
+applied and the live API advertises `accountPolicyVersion: 1`. Sign in online as
+Administrator and synchronize the workstation before using the Standard account.
+The account password remains the one set in Supabase Auth. See
+[application accounts](ACCOUNTS.md).
+
+NFC attendance now works from Dashboard and every page. Connection status stays
+on NFC Attendance and in Settings; the shared header has no connection indicator.
+Card linking/testing takes priority over attendance.
+
+The package retains the shared Receive/payment/renewal window, three member-row
 actions, configurable checkbox columns and Quick look with member histories and
 receipts. The dashboard has income analytics and complete scrollable expiry
-lists; NFC attendance uses compact connection indicators. All seven reports
+lists. All seven reports
 export branded PDFs through native Save As, including total membership details
 with member names. See [reception and reports](RECEPTION_AND_REPORTS.md).
 
@@ -28,7 +42,7 @@ libraries must be kept together; this build used glibc 2.44 and WebKitGTK 4.1.
 
 ```sh
 sudo pacman -Syu
-sudo pacman -U ./armstrong-fitness-0.1.14-1-x86_64.pkg.tar.zst
+sudo pacman -U ./armstrong-fitness-0.1.16-1-x86_64.pkg.tar.zst
 armstrong-fitness
 ```
 
