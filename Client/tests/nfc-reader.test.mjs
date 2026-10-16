@@ -3,7 +3,7 @@ import { createServer } from 'vite'
 
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } })
 try {
-  const { watchNfcReader } = await server.ssrLoadModule('/src/desktop/nfc-reader.ts')
+  const { watchNfcReader, createNfcReaderHub } = await server.ssrLoadModule('/src/desktop/nfc-reader.ts')
   const { nfcReaderSnapshot } = await server.ssrLoadModule('/src/desktop/api.ts')
   const scan = { name: 'ACS ACR122U', cardPresent: true, uid: '0012ABEF', presentationId: 'native-presentation-1', error: null }
   let snapshot = { state: 'connected', message: 'Connected', readers: [scan] }
@@ -47,8 +47,56 @@ try {
   assert.deepEqual(fast.map(value => value.requestId),['fast-tap-1','fast-tap-2'],'quick taps removed before the next poll are saved in order, once')
   stopFast()
 
+  let starts = 0, stops = 0, hubLoads = 0, saving = false
+  const hubTimers = {...timers, setInterval: (callback, delay) => { starts++; return timers.setInterval(callback, delay) }, clearInterval: () => { stops++ }}
+  const attendance = [], captures = [], statuses = []
+  snapshot = {state:'connected',message:'Connected',readers:[scan],scanCursor:1,recentScans:[{reader:scan.name,uid:scan.uid,presentationId:scan.presentationId,sequence:1}]}
+  const hub = createNfcReaderHub(async () => { hubLoads++; return snapshot }, hubTimers)
+  const unsubscribeAttendance = hub.subscribe(value => statuses.push(value), async value => {
+    if (saving) return false
+    attendance.push(value); return true
+  }, 'attendance')
+  let stopPage = hub.subscribe(() => {}, undefined, 'observe')
+  first(); await flush()
+  assert.equal(attendance.length, 0, 'a held pre-login card never creates attendance')
+  assert.equal(starts, 1, 'attendance and page status share one hardware poller')
+  function tap(presentationId, uid = scan.uid) {
+    const sequence = snapshot.scanCursor + 1
+    snapshot = {...snapshot,scanCursor:sequence,readers:[{...scan,uid,presentationId}],recentScans:[...snapshot.recentScans,{reader:scan.name,uid,presentationId,sequence}]}
+  }
+  tap('dashboard-tap'); tick(); await flush()
+  assert.deepEqual(attendance.map(row => row.requestId), ['dashboard-tap'])
+  stopPage(); stopPage = hub.subscribe(() => {}, undefined, 'observe')
+  tick(); await flush()
+  assert.equal(attendance.length, 1, 'navigation while holding a card cannot toggle attendance')
+  assert.equal(starts, 1, 'page navigation does not restart the shared cursor')
+  const stopCapture = hub.subscribe(() => {}, value => { captures.push(value); return true }, 'capture')
+  tap('member-link-tap'); tick(); await flush()
+  assert.deepEqual(captures.map(row => row.requestId), ['member-link-tap'])
+  assert.equal(attendance.length, 1, 'linking a member or staff card does not record attendance')
+  stopCapture(); tick(); await flush()
+  assert.equal(attendance.length, 1, 'closing capture with its card held never replays it as attendance')
+  const stopTest = hub.subscribe(() => {}, value => { captures.push(value); return true }, 'capture')
+  tap('settings-test-tap'); tick(); await flush(); stopTest()
+  tick(); await flush()
+  assert.equal(attendance.length, 1, 'reader testing consumes its tap without attendance after navigation')
+  const stopBusyCapture = hub.subscribe(() => {}, () => false, 'capture')
+  tap('closed-busy-capture'); tick(); await flush(); stopBusyCapture()
+  tick(); await flush()
+  assert.equal(attendance.length, 1, 'a pending capture is discarded when its form closes, never reassigned to attendance')
+  saving = true; tap('busy-attendance'); tick(); await flush()
+  assert.equal(attendance.length, 1)
+  saving = false; tick(); await flush(); tick(); await flush()
+  assert.deepEqual(attendance.map(row => row.requestId), ['dashboard-tap','busy-attendance'], 'busy attendance is delivered once with its original native request ID')
+  unsubscribeAttendance(); stopPage()
+  const stoppedLoads = hubLoads; tick(); await flush()
+  assert.equal(hubLoads, stoppedLoads, 'logout removes the last subscription and stops hardware delivery')
+  assert.equal(stops, 1)
+  assert.ok(statuses.length > 1)
+
   globalThis.window = {__TAURI__:{core:{invoke:async (command,args) => { assert.equal(command,'nfc_reader_snapshot'); assert.equal(args,undefined); return snapshot }}}}
   assert.deepEqual(await nfcReaderSnapshot(),snapshot,'native read-only command is used')
   delete globalThis.window
   console.log('PASS NFC native command, held-card suppression, quick-tap delivery, screen activation, scan identity, busy deferral, reconnect and cleanup')
+  console.log('PASS shared NFC attendance on any page, capture/test priority, navigation, pre-login suppression, busy capture cancellation and logout cleanup')
 } finally { await server.close() }

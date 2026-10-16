@@ -8,6 +8,7 @@ import type { Member, Page } from "./types/domain";
 import { DesktopScreenNotice } from "./desktop/DesktopScreenNotice";
 import { SessionStartup } from "./desktop/SessionStartup";
 import { displayDate } from "./utils/format";
+import { NfcAttendanceProvider } from "./desktop/NfcAttendanceProvider";
 
 export default function App() {
        const { mode, desktop, toasts, notify } = useGym();
@@ -34,7 +35,7 @@ export default function App() {
               setAuthenticated(false);
        };
        return (
-              <>
+              <NfcAttendanceProvider>
                      <AppLayout
                             page={page}
                             setPage={setPage}
@@ -149,6 +150,6 @@ export default function App() {
                                    </div>
                             ))}
                      </div>
-              </>
+              </NfcAttendanceProvider>
        );
 }

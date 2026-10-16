@@ -66,6 +66,7 @@
     console.log('ARMSTRONG_UI_SMOKE: all ten navigation destinations and settings tabs verified');
     await window.__TAURI__.core.invoke('smoke_progress', {stage:'navigation and settings verified'});
     let data = await state();
+    const restarted = data.members.length > 0;
     if (data.members.length) {
       assert(data.members.length === 1 && data.members[0].name === 'Desktop persistence test', 'member persisted across process restart');
       assert(data.members[0].phone === '0779999999', 'concurrent edit persisted');
@@ -381,6 +382,118 @@
     await window.__TAURI__.core.invoke('smoke_progress', {stage:'all seven native PDF report documents verified; native Save As acceptance is separate'});
     await click('Settings'); await click('Backup & restore'); await click('Export backup'); await until(()=>document.querySelector('.storage-file-result'), 'validated native backup saved');
     await window.__TAURI__.core.invoke('smoke_progress', {stage:'native backup export verified'});
+    if (restarted) {
+      // Simulate only the read-only hardware snapshot. Every attendance write
+      // below still goes through the real native command and isolated SQLite.
+      const originalTauri = window.__TAURI__;
+      const nativeInvoke = (command, args) => originalTauri.core.invoke(command, args);
+      const originalAuth = await nativeInvoke('desktop_auth_status');
+      let reader = {state:'connected',message:'Connected test reader',readers:[{name:'Isolated PC/SC fixture',uid:null,presentationId:null,cardPresent:false,error:null}],scanCursor:10000,recentScans:[]};
+      let authOverride = null, recordGate = null, readerPolls = 0;
+      const recorded = [];
+      window.__TAURI__ = {...originalTauri,core:{...originalTauri.core,invoke:async (command,args) => {
+        if (command === 'nfc_reader_snapshot') { readerPolls++; return reader; }
+        if (command === 'desktop_auth_status' && authOverride) return authOverride;
+        if (command === 'record_nfc_attendance') {
+          recorded.push(args.input);
+          const gate = recordGate; recordGate = null;
+          if (gate) await gate;
+        }
+        return nativeInvoke(command,args);
+      }}};
+      const tap = uid => {
+        const sequence = ++reader.scanCursor, presentationId = crypto.randomUUID();
+        reader = {...reader,readers:[{name:'Isolated PC/SC fixture',uid,presentationId,cardPresent:true,error:null}],
+          recentScans:[...reader.recentScans,{reader:'Isolated PC/SC fixture',uid,presentationId,sequence}]};
+        return presentationId;
+      };
+      try {
+        await click('Dashboard');
+        await until(()=>readerPolls > 0,'shared reader polling starts');
+        const beforeNfc = await state();
+        let savedCount = beforeNfc.attendance.length + beforeNfc.staffAttendance.length;
+        for (const [index,[page]] of pages.entries()) {
+          await click(page);
+          if (page === 'Dashboard') {
+            const search = document.querySelector('.global-search input');
+            search.focus();
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(search,'Desktop');
+            search.dispatchEvent(new Event('input',{bubbles:true}));
+            await sleep(80);
+          }
+          const presentationId = tap(index % 2 ? 'STAFF-TEST-CARD' : 'TEST-CARD');
+          await until(()=>document.querySelector('.global-nfc-feedback .nfc-success-notice'),'saved NFC confirmation on '+page);
+          let saved;
+          for (let attempt=0;attempt<40;attempt++) {
+            saved=await state();
+            if (saved.attendance.length+saved.staffAttendance.length===savedCount+1) break;
+            await sleep(50);
+          }
+          assert(saved.attendance.length+saved.staffAttendance.length===++savedCount,'one native event saved on '+page);
+          assert(recorded.at(-1).requestId===presentationId,'native presentation identity retained on '+page);
+          assert(document.querySelector('.topbar h1').textContent===page,'scan leaves current page open');
+          if (page === 'Dashboard') assert(document.activeElement===document.querySelector('.global-search input') && document.activeElement.value==='Desktop','PC/SC attendance preserves focused search and its text');
+          await sleep(1150);
+          assert(!document.querySelector('.global-nfc-feedback .nfc-success-notice'),'confirmation clears between taps');
+        }
+        const attended = await state();
+        assert(attended.pending===beforeNfc.pending+10 && attended.auditCount===beforeNfc.auditCount+10,'ten page taps commit ten real attendance/audit/outbox operations');
+        const beforeCapture = recorded.length;
+        await click('Members'); await memberAction('Edit member'); await click('Scan card');
+        tap('00ABCDEF');
+        await until(()=>document.querySelector('.nfc-input-row input')?.value==='00ABCDEF','member form owns its tap');
+        await closeModal(); await click('Dashboard'); await sleep(650);
+        assert(recorded.length===beforeCapture,'member capture and held-card navigation create no attendance');
+        await click('Staff'); await click('Edit'); await click('Scan card'); tap('00BCDEFA');
+        await until(()=>document.querySelector('.nfc-input-row input')?.value==='00BCDEFA','staff form owns its tap');
+        await closeModal();
+        await click('Settings'); await click('NFC reader'); await click('Test reader'); tap('00CDEFAB');
+        await until(()=>document.querySelector('input[aria-label="Reader test card ID"]').value==='00CDEFAB','reader test owns its tap');
+        await click('Dashboard'); await sleep(650);
+        assert(recorded.length===beforeCapture,'staff capture and reader test never become attendance after navigation');
+        const beforeUnknown = await state(); tap('UNKNOWN-GLOBAL-CARD');
+        await until(()=>document.querySelector('.global-nfc-feedback [role="alert"]'),'unknown card shows an error on Dashboard');
+        await sleep(600);
+        assert(JSON.stringify(await state())===JSON.stringify(beforeUnknown),'unknown card changes no attendance, audit, finance or outbox');
+        assert(recorded.length===beforeCapture+1,'unknown held card is reported once');
+        await click('NFC Attendance');
+        const unknownInput = document.querySelector('input[aria-label="NFC card"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(unknownInput,'UNKNOWN-TYPED-CARD');
+        unknownInput.dispatchEvent(new Event('input',{bubbles:true})); await sleep(80);
+        const beforeTyped = recorded.length;
+        await click('Record scan');
+        await until(()=>recorded.length===beforeTyped+1 && !button('Record scan').disabled,'typed card refusal finishes');
+        assert(unknownInput.value==='UNKNOWN-TYPED-CARD','failed typed scan retains the card field');
+        await click('Record scan');
+        await until(()=>recorded.length===beforeTyped+2 && !button('Record scan').disabled,'typed card can retry');
+        assert(recorded.at(-1).requestId===recorded.at(-2).requestId,'typed scan retry retains its original native request ID');
+        assert(JSON.stringify(await state())===JSON.stringify(beforeUnknown),'typed failures and retry add no native records');
+        let releaseRecord;
+        recordGate = new Promise(resolve => { releaseRecord=resolve; });
+        const beforeBusy = recorded.length;
+        tap('TEST-CARD');
+        await until(()=>recorded.length===beforeBusy+1,'first scan awaits its native save');
+        await click('Payments'); tap('STAFF-TEST-CARD'); releaseRecord();
+        await until(()=>recorded.length===beforeBusy+2,'second scan retained while first save and navigation finish');
+        let afterBusy;
+        for (let attempt=0;attempt<40;attempt++) {
+          afterBusy=await state();
+          if (afterBusy.attendance.length+afterBusy.staffAttendance.length===savedCount+2) break;
+          await sleep(50);
+        }
+        assert(afterBusy.attendance.length+afterBusy.staffAttendance.length===savedCount+2,'busy member and staff scans save exactly once');
+        authOverride = {...originalAuth,requiresLogin:true,configured:true,authenticated:true,canWrite:false};
+        await click('Refresh'); await until(()=>document.querySelector('.profile small')?.textContent==='Administrator · Sign out','updated account status rendered');
+        const beforeLocked = recorded.length;
+        tap('TEST-CARD'); await sleep(650);
+        assert(recorded.length===beforeLocked,'read-only session cannot submit NFC attendance');
+        authOverride = {...authOverride,authenticated:false};
+        await click('Refresh'); await until(()=>document.querySelector('.login-page'),'session lock returns to sign-in');
+        tap('STAFF-TEST-CARD'); await sleep(650);
+        assert(recorded.length===beforeLocked,'signed-out UI cannot submit NFC attendance');
+        console.log('ARMSTRONG_UI_SMOKE: real SQLite NFC attendance on all ten pages, focus, capture/test priority, unknown cards, busy navigation and access cleanup verified; hardware snapshots are simulated');
+      } finally { window.__TAURI__ = originalTauri; }
+    }
     assert(errors.length === 0, `no uncaught render/storage errors: ${errors.join('; ')}`);
     Storage.prototype.getItem = originalGet; Storage.prototype.setItem = originalSet;
     await window.__TAURI__.core.invoke('smoke_finished', { error: null });

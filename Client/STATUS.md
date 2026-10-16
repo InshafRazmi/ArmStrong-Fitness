@@ -1,5 +1,107 @@
 # Status — 2026-10-16
 
+## Current update: authorized Windows 0.1.15 release preparation
+
+The owner requests building and releasing Windows with the completed app-wide
+NFC attendance and removed shared-header connection indicator. Version 0.1.15
+is prepared across manifests/lockfiles and the source package recipe. The Windows
+runner retains native business/authorization, HTTPS, packaged Auth, server/native
+contract and interface/PDF checks. Tag releases build the signed installer in the
+signing step; standalone unsigned builds remain for acceptance-only runs.
+Publication follows final local checks and Windows artifact/signature verification.
+The repository remains private: downloads require a GitHub account with access,
+and the current anonymous updater endpoint remains unavailable. No backend,
+production database or previous release changes are included. The latest Linux
+package remains 0.1.14; this request covers Windows.
+
+Final local 0.1.15 checks pass: matching manifest/lockfile/native/source-package
+versions; browser and packaged-only frontend builds; Windows public-settings
+validation; all 26 adapter tests, rendered routes, shared NFC lifecycle/priority
+checks and seven PDF regressions. The real Linux webview and separate-process
+restart suite passes, including all ten-page NFC saves with simulated reader
+snapshots, typed retry identity, read-only/sign-out cleanup and existing business/
+receipt/report/backup checks. The normal packaged-auth native build passes and
+excludes sample/smoke hooks. Windows CI, final installer verification and release
+publication remain next.
+
+## Current update: interactive NFC demonstration opened
+
+The isolated native feature preview now opens on Dashboard with **NFC DEMO ·
+SAMPLE RECORDS** controls: Tap member card, Tap staff card, Tour all pages and
+Stop tour. The tour visits all ten screens and returns to Dashboard; ordinary
+navigation stops it. The removed shared-header connection indicator stays absent.
+Each demo tap supplies a fresh simulated reader presentation to the existing
+app-wide listener. Attendance, audit/outbox, page refresh, confirmation and
+duplicate rules use the actual native SQLite commands in the temporary sample
+profile. Demo controls and simulated snapshots exist only in the ui-smoke
+interactive script, outside the packaged frontend/application.
+
+Browser and packaged-only frontend builds and preview-script syntax checks pass.
+The real Linux webview opens successfully with 24 sample members. Its startup
+check verifies a visible Dashboard confirmation, exactly one new native sample
+attendance/outbox operation, unchanged navigation and no header NFC indicator
+before reporting the preview ready. The preview subsequently exited cleanly;
+`npm run ui:preview -- --open` reopens its prepared sample profile for either card
+or the tour. The normal packaged-auth executable was
+rebuilt afterward and verified to exclude demo/sample hooks; the preview runs its
+own copied executable. Only reader input is simulated; physical
+reader and audible speaker results are not claimed. Existing host GStreamer
+audio-sink diagnostics remain. Production records, deployed API, repository
+visibility and published installers are unchanged.
+
+## Current update: shared-header NFC status removed
+
+Removed the NFC connection indicator from the shared header and its unused
+styles at the owner's request. Connection information remains on NFC Attendance
+and in Settings → NFC reader. The app-wide listener, card capture priority and
+saved-event confirmation remain active. Existing native checks now wait for
+reader polling and account state without depending on the removed indicator.
+Browser and packaged-only frontend builds and existing rendered-interface checks
+pass. The adjusted native acceptance script passes JavaScript syntax checking;
+the full native suite was not rerun for this header removal. This source change
+does not update the published installer.
+
+## Current update: NFC attendance on Dashboard and every page
+
+Implemented PC/SC attendance throughout the signed-in desktop app. A single
+reader hub and attendance provider remain mounted across navigation, reuse the
+existing authorized native member/staff command and presentation request IDs,
+and display the saved person's check-in/out confirmation above the current page.
+Connection status stays on NFC Attendance and in reader settings. Hardware taps preserve the
+current page and focused form/search text. Manual and keyboard card entry remain
+on NFC Attendance; no native financial, attendance, schema or sync rules changed.
+
+Explicit member/staff/paper-entry card capture and Settings reader testing take
+priority over attendance. Their consumed or cancelled pending scans cannot become
+attendance when the form closes or the page changes. Held cards are delivered
+once, busy attendance retains its native request identity, pre-login cards are
+ignored and the listener stops on sign-out or loss of write access. Unknown cards
+show an error without writing attendance, audit or outbox records. Confirmation
+and sound are emitted only for saved nonduplicate events; audio failures cannot
+block the save. A failed typed scan retains its card field and native request ID
+for an explicit retry.
+
+Checks pass: TypeScript/browser and packaged-only frontend builds; all 26 adapter
+tests, rendered routes, NFC feedback/reader regressions and all seven PDF checks;
+new shared-reader tests for one poller, navigation, held/pre-login cards, capture/
+test priority, busy-capture cancellation, busy attendance and subscriber cleanup.
+Real Linux webview and separate-process restart checks pass. The expanded second
+process uses simulated read-only hardware snapshots and actual native SQLite
+writes: all ten pages each add exactly one attendance/audit/outbox operation;
+dashboard search keeps focus/text; member/staff capture and reader tests add no
+attendance; unknown cards leave the complete snapshot unchanged; failed typed
+scans retain their input and retry identity; saves survive
+busy navigation; read-only and signed-out UI submit no new attendance commands.
+Existing finance, receipts, reports, backups and permission-refusal checks pass.
+
+The final normal `desktop,custom-protocol,packaged-auth` native build passes.
+Its executable retains the configured public API and excludes smoke/preview
+commands and test assertions. Physical Windows/reader/card and audible speaker acceptance remain
+separate; the host still reports its existing GStreamer audio-sink diagnostics.
+This change is in source and needs a new desktop installer. Published 0.1.14,
+repository visibility, backend deployment and production records are unchanged.
+See [reader guide](docs/NFC_READER.md).
+
 ## Current update: 0.1.14 published; download access pending
 
 Published [version 0.1.14](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.14)

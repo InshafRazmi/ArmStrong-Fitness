@@ -5,27 +5,21 @@ import { useGym } from "../context/GymContext";
 import { errorText } from "../desktop/DesktopGymProvider";
 import { colomboToday } from "../utils/membership";
 import { attendanceTotals } from "../utils/attendance";
-import { createNfcChime, nfcSuccess, type NfcSuccess } from "../utils/nfcFeedback";
-import { NfcSuccessNotice } from "../components/NfcSuccessNotice";
 import { NfcConnectionStatus } from '../components/ui/NfcConnectionStatus';
-import { useNfcReader } from "../desktop/useNfcReader";
+import { useNfcAttendance } from "../desktop/NfcAttendanceProvider";
 
 export function AttendancePage() {
   const { data, recordAttendance, desktop } = useGym();
+  const nfc = useNfcAttendance();
   const [tab, setTab] = useState<"Members" | "Staff">("Members");
   const [card, setCard] = useState("");
   const [manual, setManual] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [manualBusy, setBusy] = useState(false);
+  const busy = manualBusy || Boolean(nfc?.busy);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState<NfcSuccess | null>(null);
-  const chime = useRef<ReturnType<typeof createNfcChime> | null>(null);
-  const shownEvents = useRef(new Set<string>());
-  useEffect(() => () => chime.current?.dispose(), []);
   useEffect(() => {
-    if (!success) return;
-    const timer = setTimeout(() => setSuccess(null), 1100);
-    return () => clearTimeout(timer);
-  }, [success]);
+    if (nfc?.lastOutcome) setTab(nfc.lastOutcome.entity === "Staff" ? "Staff" : "Members");
+  }, [nfc?.lastOutcome]);
   const [requestId, setRequest] = useState(() =>
     desktop ? crypto.randomUUID() : "",
   );
@@ -52,37 +46,15 @@ export function AttendancePage() {
     today,
   );
   const saving = useRef(false);
-  const reader = useNfcReader(Boolean(desktop), async scan => {
-    if (saving.current) return false;
-    setCard(scan.uid);
-    setRequest(scan.requestId);
-    await record(scan.uid, "NFC", scan.requestId);
-    return true;
-  });
   async function record(value: string, source: "NFC" | "Manual", scanRequestId = requestId) {
-    if (saving.current) return;
+    if (saving.current || nfc?.busy) return;
     saving.current = true;
     setBusy(true);
     setError("");
-    setSuccess(null);
-    if (desktop && source === "NFC") {
-      chime.current ??= createNfcChime();
-      chime.current.prepare();
-    }
     try {
       if (desktop && source === "NFC") {
-        const result = await desktop.recordNfcAttendance({
-          requestId: scanRequestId,
-          memberOrCard: value,
-          source,
-        });
-        setTab(result.entity === "Staff" ? "Staff" : "Members");
-        const saved = nfcSuccess(result);
-        if (saved && !shownEvents.current.has(saved.id)) {
-          shownEvents.current.add(saved.id);
-          setSuccess(saved);
-          chime.current?.play();
-        }
+        if (!nfc?.enabled) throw new Error("NFC attendance is unavailable. Sign in with attendance access.");
+        if (!await nfc.recordCard(value, scanRequestId)) return;
       } else if (desktop && tab === "Staff") {
         await desktop.recordStaffAttendance({
           requestId: scanRequestId,
@@ -138,7 +110,6 @@ export function AttendancePage() {
       )}
       <div className="attendance-layout attendance-workspace">
         <section className="card scanner">
-          {success && <NfcSuccessNotice success={success}/>}
           <span className="reader-eyebrow">NFC ATTENDANCE</span>
           <h2>Tap your card</h2>
           <p>One tap for members and staff</p>
@@ -153,7 +124,8 @@ export function AttendancePage() {
           <p className="reader-instruction">
             Hold your card near the reader to check in or out.
           </p>
-          {desktop && <NfcConnectionStatus reader={reader}/>}
+          {desktop && <NfcConnectionStatus reader={nfc?.reader ?? null}/>}
+          {desktop && <p className="form-note">Card taps also record attendance on Dashboard and every other page.</p>}
           <form
             className="scan-form"
             onSubmit={(event) => {
@@ -202,9 +174,9 @@ export function AttendancePage() {
               ))}
             </select>
           </div>
-          {error && (
+          {(error || nfc?.error) && (
             <div role="alert" className="login-error">
-              {error}
+              {error || nfc?.error}
             </div>
           )}
         </section>

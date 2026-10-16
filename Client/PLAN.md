@@ -1,5 +1,68 @@
 # Core release plan
 
+## Authorized Windows 0.1.15 release — 2026-10-16
+
+Build and publish the completed app-wide NFC attendance and requested header
+cleanup as a new signed Windows x64 release. Preserve existing data, schema 12,
+prior immutable tags/artifacts and the updater signing key. Run final interface,
+native webview/restart and packaged checks; commit/tag reviewed source and use
+the Windows runner for native/Auth/contract checks and the signed installer.
+Release builds use the signing step as their installer build; unsigned acceptance
+builds retain the existing standalone build step. Verify the final installer,
+embedded version/payload, updater manifest/signature and checksums before
+publication. Keep repository visibility unchanged and document private-download/
+updater access. No backend deployment or production data changes; no new Linux
+package is requested for this milestone.
+
+Final local 0.1.15 frontend/interface/NFC/PDF, Windows-settings, native webview/
+restart and normal packaged-auth builds pass. Commit/tag this reviewed source,
+then verify the Windows CI artifact before publishing. See STATUS.md.
+
+## Interactive NFC demonstration across pages — 2026-10-16
+
+Open the isolated native sample preview on Dashboard with clearly labelled
+member/staff demo tap buttons and a cancellable tour across all ten pages.
+Simulate only reader snapshots; use the real app-wide listener and native SQLite
+attendance commands. Verify a saved dashboard confirmation before marking the
+preview ready. Keep demo controls in the ui-smoke preview script, preserve the
+removed shared-header indicator, and leave production data/packages untouched.
+
+Implemented and opened on Linux. Browser/packaged frontend and preview syntax
+checks pass. Native startup verifies the dashboard confirmation and exactly one
+sample SQLite attendance/outbox write through simulated reader input. The owner
+can now try member/staff taps or run the ten-page tour. See STATUS.md.
+
+## Remove shared-header NFC status — 2026-10-16
+
+Remove the NFC connection indicator from the shared header and its unused
+styles. Keep connection information on NFC Attendance and in reader settings;
+retain attendance taps and saved-event confirmations across all pages.
+Update existing native checks to observe polling/account state directly.
+
+Completed in source. Browser/packaged frontend builds and existing interface
+checks pass; the adjusted native script passes syntax checking. Global scan
+handling remains in the app-wide provider.
+
+## NFC attendance throughout the signed-in app — 2026-10-16
+
+Allow ACR122U/PC/SC taps on Dashboard and every other page using one shared
+reader subscription and the existing authorized attendance command. Retain
+member/staff detection, check-in/out, native presentation IDs, duplicate guards,
+saved-event confirmation and audio. Give explicit member/staff card capture and
+reader testing priority over attendance; a captured/tested presentation must
+never become attendance after leaving the form. Stop attendance on logout or
+loss of write access. Verify route changes, busy saves, capture handoff, errors,
+duplicate suppression and restart with isolated records. Preserve manual and
+keyboard card entry, production data and the published 0.1.14 artifacts.
+
+Implemented in source. Browser/packaged frontend, full interface/NFC/PDF and
+shared-reader regressions pass. Real Linux webview/restart acceptance passes;
+simulated hardware snapshots drive real SQLite attendance writes on all ten
+pages, with capture/test priority, focus preservation, busy navigation, unknown
+card refusal and access cleanup verified. The final normal packaged-auth build
+passes and excludes test hooks. A new installer and physical Windows/reader acceptance
+remain; production data and published packages are preserved.
+
 ## Authorized Windows and Linux release 0.1.14 — 2026-10-16
 
 Package the completed reception/dashboard/NFC/PDF/member-table changes as 0.1.14.

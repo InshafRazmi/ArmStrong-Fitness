@@ -8,16 +8,23 @@ local changes for real synchronization after reconnect.
 
 ## Current packaging milestone
 
-Version 0.1.14 is published as the latest release with a verified updater signature.
-It adds shared Receive/payment/renewal, three member-row actions, configurable checkbox columns,
+Version 0.1.15 is being prepared for the signed Windows release. NFC attendance
+works on Dashboard and every page while signed in with attendance access; the
+saved member/staff confirmation appears above the current page. The shared header
+has no NFC status indicator. Connection details stay on NFC Attendance and in
+reader settings. Card linking/testing does not record attendance; held/pre-login
+cards, busy saves and typed retries retain their guards. Demo controls are
+excluded. See [reader guide](NFC_READER.md).
+
+It retains shared Receive/payment/renewal, three member-row actions, configurable checkbox columns,
 Quick look histories/receipts, dashboard income analytics and scrollable expiry
 lists, compact NFC status, and seven branded PDF reports with native Save As.
 The named total membership register is included. See
 [reception and reports](RECEPTION_AND_REPORTS.md). Existing paper entries,
 financial history and schema-12 synchronization are preserved; no business
 migration is introduced by these changes. Windows CI and installer/signature
-checks pass. The repository is currently private: download manually from the
-[release](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.14)
+checks precede publication. The repository is currently private: download manually from the
+[release](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.15)
 while signed into an account with access. Anonymous downloads and the configured
 in-app updater return HTTP 404. Repository visibility is unchanged while the
 owner chooses the distribution setup; a new updater URL requires a rebuilt release.
@@ -31,9 +38,9 @@ with a durable validated backup before atomic replacement. See
 retained, and session renewal cannot replace local data. New computers can
 install and sign in normally. Both the deployed API's HTTP-200 directive and the
 updated API's HTTP-403 envelope are supported.
-The Windows CI build and installer signature/payload checks pass. The uploaded
-updater manifest matches the verified installer. SHA256SUMS and VERIFICATION.json
-are attached to the release. Physical Windows installation and hardware interaction
+The release workflow runs Windows native/Auth/protocol/UI checks before creating
+the signed installer. Verify its signature/payload and updater manifest, then
+attach SHA256SUMS and VERIFICATION.json before publication. Physical Windows installation and hardware interaction
 remain separate acceptance, along with Administrator sign-in on the affected
 computer; older packages described below are historical builds.
 
@@ -170,7 +177,7 @@ checks the latest GitHub Release; updates are signature-verified, and staff
 choose when to install and restart. The updater replaces application files only;
 gym records remain in the separate app-data SQLite database.
 
-The 0.1.14 release includes the matching signed installer, `.sig`, `SHA256SUMS`,
+The prepared 0.1.15 release will include the matching signed installer, `.sig`, `SHA256SUMS`,
 updater manifest and verification report. The configured endpoint currently
 returns HTTP 404 without credentials because its GitHub repository is private.
 Use a manual installer downloaded through authorized GitHub access until public
@@ -200,8 +207,7 @@ This persistent backup survives clearing `/tmp`; do not commit or share the
 private key. Keep this key for future releases. It has no password, so
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` can remain unset.
 
-For future releases (the signing secret is already configured and `v0.1.14` is
-already published):
+For future releases (the signing secret is already configured):
 
 1. Open [repository Actions secrets](https://github.com/InshafRazmi/ArmStrong-Fitness/settings/secrets/actions)
    and select **New repository secret**. Name it `TAURI_SIGNING_PRIVATE_KEY`,
@@ -211,7 +217,7 @@ already published):
 2. Commit and push the prepared source changes. Before each release, select an
    unused semantic version and keep `Client/package.json`,
    `Client/src-tauri/Cargo.toml` and `Client/src-tauri/tauri.conf.json` consistent;
-   refresh their lock files. The current version is `0.1.14`.
+   refresh their lock files. The current source version is `0.1.15`.
 3. Push the matching unused `v<version>` tag after committing the source. Keep
    existing release tags unchanged. The Windows workflow also accepts an
    existing `release_tag` for rebuilding with a corrected workflow; its tests

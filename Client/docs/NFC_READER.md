@@ -1,22 +1,40 @@
 # ACR122U reader setup
 
 The connected reader is **ACS ACR122U**, USB `072f:2200`. It communicates through
-PC/SC rather than typing like a keyboard. The published 0.1.12 app has only the
-keyboard input path; the reader fix must be included in a new desktop build.
+PC/SC rather than typing like a keyboard. Versions 0.1.13 and 0.1.14 include
+native PC/SC reader support. Windows version 0.1.15 adds attendance on every page;
+it is being packaged and verified. Published 0.1.14 remains unchanged.
 
 The updated app detects compatible PC/SC readers, shows their actual names and
 connection errors under **Settings → NFC reader**, and offers a read-only test.
 Tap a card after selecting **Test reader**; its uppercase hexadecimal UID
 appears without recording attendance. Keyboard readers remain supported.
 
-**NFC Attendance** records a physical tap through the existing authorized
-member/staff attendance command. A held card has one request identity; removing
-and presenting it again creates a new identity. Returning to the page while the
-same card is held replays its saved receipt. Native bounce suppression remains
-in effect. Link the physical UID to a member or staff profile before attendance.
+In the updated app, leave **Dashboard** or any other page open and tap the card.
+The signed-in app records attendance through the existing authorized member/staff
+command, updates the current records and shows the person's name and check-in/out
+confirmation over the current page. Sound plays when the audio device/browser
+permits it. Connection status is shown on **NFC Attendance** and under
+**Settings → NFC reader**. PC/SC taps do not change the selected page or steal
+focus from forms/search.
+
+A held card has one request identity; removing and presenting it again creates a
+new identity. Navigation does not replay held cards. Native bounce suppression
+remains in effect. Link the physical UID to a member or staff profile before attendance.
 Use **Scan card** in Members, Staff or Add existing member to capture it.
 UID bytes retain their original order and leading zeroes. Existing hand-entered
 IDs are never automatically converted or reassigned.
+
+**Scan card** and **Test reader** take priority over attendance: their taps only
+fill the card field. Closing the form or returning to Dashboard cannot turn that
+same tap into attendance. Lift the card and tap again for attendance. Unknown
+cards show an error without saving an attendance event. Attendance stops when
+the account is locked, signed out or lacks write access; pre-login taps are not
+replayed after sign-in. Keep the app running and signed in for normal scanning.
+
+Keyboard/HID readers retain their existing card-field entry on **NFC Attendance**
+and card capture forms. The attendance page also retains manual member/staff
+selection and typed card IDs.
 
 ## Windows
 

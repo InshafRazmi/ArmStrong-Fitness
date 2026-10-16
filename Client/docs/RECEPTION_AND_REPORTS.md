@@ -84,6 +84,15 @@ file validation/replacement; desktop smoke uses an isolated SQLite database.
 From `Client`, run `npm run ui:preview` to build and open a separate native
 window with 24 sample members. The sample profile uses its own temporary SQLite
 database; real gym records and the installed application's login are untouched.
+The preview opens on Dashboard with **NFC DEMO · SAMPLE RECORDS** controls.
+Choose any page and press **Tap member card** or **Tap staff card** to see the
+same global confirmation and actual attendance changes in this sample database.
+**Tour all pages** demonstrates a member tap on all ten screens; **Stop tour**
+or clicking navigation stops the tour. Each click represents a new card tap,
+and normal check-in/out and quick-repeat rules apply. Only reader input is
+simulated; the app-wide listener and native SQLite saves are real. These demo
+controls are excluded from the packaged application.
+
 Member/card `TEST-0001` is available for manual attendance entry. Try Receive →
 Renew membership in Members, or Renew on a dashboard expiry row. Switch the income graph period, filter/sort
 Members and Payments, and choose any of the seven PDF exports in Reports.

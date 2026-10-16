@@ -1,16 +1,24 @@
 # Desktop delivery
 
-Version 0.1.14 is published as latest for Windows x64 and Arch Linux x86_64.
+Windows version 0.1.15 is being prepared for publication. It adds NFC attendance
+from Dashboard and every page, with saved-event confirmation above the current
+screen. The shared header has no NFC connection indicator; status stays on NFC
+Attendance and in reader settings. Card linking/testing takes priority over
+attendance, held cards are delivered once and sign-out/read-only access stops
+attendance. The sample demo controls are excluded from the installer. See the
+[reader guide](NFC_READER.md).
+
+The latest existing Arch Linux package remains version 0.1.14.
 It includes shared Receive/payment/renewal, three member-row actions, configurable
 checkbox columns, Quick look histories and receipts, dashboard income analytics,
 scrollable expiry lists, compact NFC connection status, and seven PDF reports
 with native Save As and member names in the total membership register. See the
 [reception/report guide](RECEPTION_AND_REPORTS.md). Existing paper records,
-balances, receipts and schema-12 synchronization are preserved. Windows CI,
-installer/updater-signature checks and Linux-package verification pass.
+balances, receipts and schema-12 synchronization are preserved. Publication of
+Windows 0.1.15 follows Windows CI and installer/updater-signature verification.
 
 **Download access:** the GitHub repository is currently private. Download from
-the [0.1.14 release](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.14)
+the [Windows release](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.15)
 while signed into a GitHub account with repository access. Anonymous downloads
 and the configured in-app updater return HTTP 404. The owner is choosing between
 public release hosting, making the existing repository public and private manual
@@ -36,7 +44,7 @@ gym registration remain. A protected pre-reset backup is retained privately;
 the other gyms were left unchanged. The six old computer registrations were
 revoked so their local test history cannot upload into the clean production gym.
 
-Install version 0.1.14 and sign in online with the retained Administrator account.
+Install the latest verified Windows version and sign in online with the retained Administrator account.
 For a reset-marked profile, the app retains the old database in a validated backup
 and reports its path after recovery. Keep that backup. See
 [production reset recovery](PRODUCTION_RESET.md). Configure the gym profile,
@@ -55,13 +63,13 @@ currently inaccessible private release endpoint. The release's updater signature
 was verified with the existing app public key; no Authenticode publisher
 certificate is configured.
 
-Windows files are also retained locally under `Client/dist-windows/v0.1.14/`,
+Verified Windows files will be retained locally under `Client/dist-windows/v0.1.15/`,
 with `SHA256SUMS`, `latest.json`, the updater signature and `VERIFICATION.json`.
 See [Windows installation and builds](WINDOWS_INSTALLER.md).
 
 The Linux package is
 `Client/dist-linux/v0.1.14/armstrong-fitness-0.1.14-1-x86_64.pkg.tar.zst`.
-The release includes `SHA256SUMS-LINUX`, `VERIFICATION-LINUX.json` and
+The 0.1.14 release includes `SHA256SUMS-LINUX`, `VERIFICATION-LINUX.json` and
 `BUILD-INFO-LINUX.json`. Update Arch fully before installing:
 
 ```sh
@@ -78,11 +86,11 @@ read and write from any valid enrolled computer.
 
 ## Source and deployment
 
-The immutable release tag `v0.1.14` selects the reviewed 0.1.14 source at
-`16a2d2139153205a4d51b8fbdb267a1f6546e219`. The Windows workflow built from
-that tag, and the release was published after installer/signature and Linux
-package checks. Existing release tags and packages remain unchanged. Build
-verification files record the exact source commit.
+The new immutable tag `v0.1.15` selects the reviewed Windows release source.
+The Windows workflow builds a signed draft from that tag; publication follows
+installer/signature checks. Existing release tags and packages remain unchanged,
+including the 0.1.14 Linux package. Build verification files record the exact
+source commit.
 
 The deployed Render service uses root directory `server`, restricted runtime
 database credentials and verified TLS. Its build/start commands are:

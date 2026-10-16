@@ -50,9 +50,73 @@
     await until(()=>button('Refresh')&&!button('Refresh').disabled,'refresh available');
     button('Refresh').click();
     await until(()=>document.querySelector('.kpi-grid .kpi:first-child strong')?.textContent===String(currentCount),'sample records shown');
-    button('Members').click();
-    await until(()=>document.querySelector('.members-table .member-actions') && button('Columns') && !button('Columns').disabled,'member tools ready');
-    await invoke('smoke_progress',{stage:'interactive feature preview ready — 24 sample members, real SQLite, seven PDFs, TEST-0001 card entry'});
+    button('Dashboard').click();
+    await until(()=>document.querySelector('.kpi-grid'),'dashboard ready');
+    const sample=await snapshot();
+    const members=sample.members.filter(member=>member.active && member.nfcId);
+    const member=members.find(person=>!sample.attendance.some(event=>event.memberId===person.id && event.businessOn===sample.today)) ?? members[0];
+    const staff=sample.trainers.find(person=>person.active && person.nfcId);
+    if(!member || !staff)throw new Error('The NFC demonstration requires sample member and staff cards');
+    const originalTauri=window.__TAURI__;
+    let polls=0, lastTap='', touring=false, stopped=false;
+    let reader={state:'connected',message:'Simulated reader — sample preview only',readers:[{name:'Sample NFC reader',uid:null,presentationId:null,cardPresent:false,error:null}],scanCursor:1000000000,recentScans:[]};
+    const panel=document.createElement('section');
+    panel.setAttribute('aria-label','Sample NFC demonstration');
+    panel.style.cssText='position:fixed;left:250px;bottom:16px;z-index:900;width:min(550px,calc(100vw - 275px));padding:14px 16px;border:1px solid #74561c;border-radius:14px;background:#181a1cf5;box-shadow:0 12px 32px #0009;color:#eee';
+    panel.innerHTML='<strong style="color:#ffc13c;font-size:13px">NFC DEMO · SAMPLE RECORDS</strong><p style="margin:6px 0;font-size:11px;color:#aeb3b5">Choose any page, then tap below. Reader input is simulated; attendance saves only in this sample database.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary" data-demo="member">Tap member card</button><button type="button" class="secondary" data-demo="staff">Tap staff card</button><button type="button" class="secondary" data-demo="tour">Tour all pages</button><button type="button" class="secondary" data-demo="stop" hidden>Stop tour</button></div><p data-demo="status" role="status" style="font-size:11px;color:#c6a757;margin:8px 0 0;overflow-wrap:anywhere"></p>';
+    document.body.append(panel);
+    const memberButton=panel.querySelector('[data-demo="member"]');
+    const staffButton=panel.querySelector('[data-demo="staff"]');
+    const tourButton=panel.querySelector('[data-demo="tour"]');
+    const stopButton=panel.querySelector('[data-demo="stop"]');
+    const status=panel.querySelector('[data-demo="status"]');
+    window.__TAURI__={...originalTauri,core:{...originalTauri.core,invoke:async(command,args)=>{
+      if(command==='nfc_reader_snapshot'){polls++;return reader}
+      try {
+        const result=await invoke(command,args);
+        if(command==='record_nfc_attendance' && args.input.requestId===lastTap) {
+          status.textContent=result.duplicate?'Quick repeat ignored. Lift the card and tap again.':`${result.name}: ${result.type} saved on ${document.querySelector('.topbar h1')?.textContent}.`;
+        }
+        return result;
+      } catch(error) {
+        if(command==='record_nfc_attendance' && args.input.requestId===lastTap)status.textContent='Card could not be saved: '+String(error);
+        throw error;
+      }
+    }}};
+    function tap(person) {
+      lastTap=operation();
+      const sequence=reader.scanCursor+1;
+      reader={...reader,scanCursor:sequence,readers:[{name:'Sample NFC reader',uid:person.nfcId,presentationId:lastTap,cardPresent:true,error:null}],
+        recentScans:[...reader.recentScans,{reader:'Sample NFC reader',uid:person.nfcId,presentationId:lastTap,sequence}].slice(-64)};
+      status.textContent=`Tapping ${person.name} on ${document.querySelector('.topbar h1')?.textContent}… Card capture/test mode only fills its card field.`;
+    }
+    function lockControls(locked){for(const control of [memberButton,staffButton,tourButton])control.disabled=locked}
+    lockControls(true);
+    async function singleTap(person) {
+      lockControls(true);tap(person);await sleep(2500);lockControls(false);
+    }
+    memberButton.onclick=()=>{void singleTap(member)};
+    staffButton.onclick=()=>{void singleTap(staff)};
+    stopButton.onclick=()=>{stopped=true;status.textContent='Tour stopped. Choose any page and try a demo tap.'};
+    document.querySelector('.sidebar nav')?.addEventListener('pointerdown',()=>{if(touring)stopped=true});
+    tourButton.onclick=async()=>{
+      touring=true;stopped=false;lockControls(true);stopButton.hidden=false;
+      try {
+        for(const page of ['Dashboard','Members','Staff','NFC Attendance','Memberships','Payments','Sales & Inventory','Expenses','Reports','Settings']) {
+          if(stopped)break;
+          button(page).click();await sleep(180);tap(member);await sleep(2800);
+        }
+        if(!stopped){button('Dashboard').click();status.textContent='Tour complete: the same card works on every page. Try either tap button anywhere.'}
+      } finally {touring=false;stopButton.hidden=true;lockControls(false)}
+    };
+    await until(()=>polls>0,'sample reader polling');
+    const before=await snapshot();
+    tap(member);
+    await until(()=>document.querySelector('.global-nfc-feedback .nfc-success-notice')?.textContent.includes(member.name),'saved dashboard tap confirmation');
+    const after=await snapshot();
+    if(document.querySelector('.topbar h1')?.textContent!=='Dashboard' || document.querySelector('.topbar .nfc-connection') || after.attendance.length!==before.attendance.length+1 || after.pending!==before.pending+1)throw new Error('Dashboard NFC demonstration did not preserve navigation or save exactly one sample event');
+    lockControls(true);setTimeout(()=>lockControls(false),2500);
+    await invoke('smoke_progress',{stage:'interactive NFC demo ready — real dashboard confirmation and one SQLite attendance/outbox write verified; simulated reader, 24 sample members, tap buttons and ten-page tour'});
     window.__ARMSTRONG_PREVIEW_READY__=true;
   } catch(error) {
     console.error(error);

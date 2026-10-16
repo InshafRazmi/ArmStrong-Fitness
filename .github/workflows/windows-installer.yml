@@ -104,6 +104,7 @@ jobs:
       - name: Install the pinned Tauri builder
         run: cargo install tauri-cli --version 2.12.1 --locked
       - name: Build the Windows installer with embedded public settings
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.release_tag }}
         run: npm run desktop:windows:build
       - name: Publish signed Windows installer and updater feed
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag
@@ -118,9 +119,10 @@ jobs:
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: ArmStrong Fitness ${{ inputs.release_tag || github.ref_name }}
           releaseBody: |
-            Membership reception improvements: Receive includes payment and renewal, member rows have three actions, configurable checkbox columns and Quick look with member histories and receipts.
-            Dashboard income analytics, scrollable expiry lists, compact NFC connection status, and seven branded PDF reports with Save As, including a complete named membership register.
-            Preserves existing schema-12 business data, permissions, receipts and synchronization. See Client/docs/RECEPTION_AND_REPORTS.md. Physical Windows/NFC/printer acceptance remains separate from automated checks.
+            NFC attendance works on Dashboard and every other page while signed in with attendance access. Member/staff check-in or check-out confirmation appears over the current page.
+            The shared header has no NFC connection indicator. Connection details remain on NFC Attendance and in reader settings. Card linking/testing takes priority and does not record attendance.
+            Preserves existing schema-12 data, permissions, receipts, pending synchronization and manual/card-field entry. Demo controls are excluded from this installer. Physical Windows/reader/printer acceptance remains separate from automated checks.
+            Repository access is required for downloads while the repository is private; the anonymous updater remains unavailable until distribution access is resolved.
           releaseDraft: true
           prerelease: false
           updaterJsonPreferNsis: true

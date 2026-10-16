@@ -10,7 +10,7 @@ export function NfcReaderPanel() {
     setUid(scan.uid)
     setTesting(false)
     return true
-  })
+  }, testing ? 'capture' : 'observe')
   return <>
     <p>ACR122U and other compatible smart-card readers are detected automatically. Keyboard readers can type into the card field.</p>
     <p role="status">{snapshot?.message ?? 'Checking for smart-card readers…'}</p>
