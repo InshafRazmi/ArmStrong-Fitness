@@ -2,6 +2,7 @@ import { ApiError } from './protocol.ts';
 import { MemberService } from './service.ts';
 import type { Scope } from './service.ts';
 import { applyChanges, byTable, digest, parseBatch, stateFrom, REQUEST_LIMIT } from './business-protocol.ts';
+import { authorizeStandardBatch, authorizeStandardShape } from './account-access.ts';
 
 export class GymService extends MemberService {
   protected override async beforeMemberWrite(db: any, gymId: string) {
@@ -12,8 +13,8 @@ export class GymService extends MemberService {
     const batch = parseBatch(body);
     if (batch.deviceId !== scope.deviceId || (batch.actorSubject !== null && batch.actorSubject !== scope.userId)) throw new ApiError(403, 'business_actor_mismatch');
     try {
-      return await this.transaction(scope, true, async (db, role, gymId) => {
-        if (role !== 'Administrator') throw new ApiError(403, 'administrator_required');
+      return await this.transaction(scope, true, async (db, role, gymId, accountEmail) => {
+        if (role === 'Reception') authorizeStandardShape(batch);
         const saved = await db.query('SELECT receipt,request=$3::jsonb AND device_id=$4 AND actor_user_id=$5 AS matches FROM armstrong.business_operations WHERE gym_id=$1 AND id=$2', [gymId, batch.operationId, JSON.stringify(batch), scope.deviceId, scope.userId]);
         if (saved.rowCount) {
           if (!saved.rows[0].matches) throw new ApiError(409, 'operation_id_reused');
@@ -23,6 +24,8 @@ export class GymService extends MemberService {
         if (legacy.rows[0]?.unresolved) throw new ApiError(409, 'legacy_member_reconciliation_required');
         const existing = (await db.query('SELECT table_name,record_id,data FROM armstrong.business_records WHERE gym_id=$1', [gymId])).rows;
         const proposed = stateFrom(existing);
+        if (role === 'Reception') authorizeStandardBatch(batch, proposed, scope.userId, accountEmail);
+        else if (role !== 'Administrator') throw new ApiError(403, 'staff_not_authorized');
         // Complete state validation precedes writes: a failed invoice/payment,
         // sale/stock or foreign reference never leaves a partially accepted group.
         applyChanges(proposed, batch.changes);

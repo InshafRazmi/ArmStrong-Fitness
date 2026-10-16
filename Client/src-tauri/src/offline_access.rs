@@ -6,6 +6,9 @@ use super::native_credentials::{OfflineVault, ACCESS_LIMIT};
 use super::*;
 
 const PERIOD_DAYS: i64 = 7;
+fn legacy_role() -> String {
+    "Administrator".into()
+}
 const LOCKED: &str = "Offline access is unavailable or expired. Connect and sign in again. Local records were retained.";
 
 #[derive(Serialize, Deserialize)]
@@ -19,6 +22,8 @@ pub(super) struct Grant {
     user_id: String,
     secret_sha256: String,
     can_write: bool,
+    #[serde(default = "legacy_role")]
+    role: String,
     issued_at: DateTime<Utc>,
     expires_at: DateTime<Utc>,
     last_seen_at: DateTime<Utc>,
@@ -50,6 +55,7 @@ impl Grant {
             user_id,
             secret_sha256,
             can_write,
+            role: store.native_role()?.into(),
             issued_at: now,
             expires_at: now + chrono::Duration::days(PERIOD_DAYS),
             last_seen_at: now,
@@ -160,7 +166,7 @@ pub(super) fn unlock(
             |r| r.get(0),
         )
         .map_err(db_error)?;
-    let active: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE u.id=?1 AND u.subject=?2 AND u.active=1 AND r.name='Administrator' COLLATE NOCASE)", params![grant.user_id,grant.subject], |r| r.get(0)).map_err(db_error)?;
+    let active: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE u.id=?1 AND u.subject=?2 AND u.active=1 AND r.name=?3 AND (r.name='Reception' OR lower(u.email)='armstrong@gmail.com'))", params![grant.user_id,grant.subject,grant.role], |r| r.get(0)).map_err(db_error)?;
     if grant.version != 1
         || marker["id"] != grant.id
         || marker["expiresAt"] != json!(grant.expires_at)
@@ -243,7 +249,7 @@ mod tests {
             store
                 .conn
                 .execute(
-                    "INSERT INTO users VALUES(?1,?1,'admin@example.test','Verified Admin',1,1)",
+                    "INSERT INTO users VALUES(?1,?1,'armstrong@gmail.com','Verified Admin',1,1)",
                     [&user],
                 )
                 .unwrap();
@@ -322,6 +328,55 @@ mod tests {
                 .query_row("SELECT count(*) FROM users", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
             1
+        );
+    }
+
+    #[test]
+    fn offline_grants_are_bound_to_the_verified_account_role_and_owner_email() {
+        let mut f = Fixture::new(true);
+        f.store
+            .conn
+            .execute("UPDATE roles SET name='Reception'", [])
+            .unwrap();
+        assert!(
+            f.unlock(f.now).is_err(),
+            "an old Administrator grant cannot survive demotion"
+        );
+
+        let mut f = Fixture::new(true);
+        f.unlock(f.now).unwrap();
+        f.store
+            .conn
+            .execute("UPDATE roles SET name='Reception'", [])
+            .unwrap();
+        f.store
+            .conn
+            .execute("UPDATE users SET email='standard@example.test'", [])
+            .unwrap();
+        let scope = crate::member_worker::scope(&f.store.conn).unwrap().unwrap();
+        let user = f.store.removal_session.as_ref().unwrap().user_id.clone();
+        let grant = Grant::new(&f.store, &scope, &user, true, "https://auth.example").unwrap();
+        grant.save(&mut f.store, &mut f.vault).unwrap();
+        f.store = Store::open(&f.directory.join("test.sqlite3")).unwrap();
+        f.unlock(f.now + chrono::Duration::days(1)).unwrap();
+        assert_eq!(f.store.native_role().unwrap(), "Reception");
+        f.store
+            .conn
+            .execute("UPDATE roles SET name='Administrator'", [])
+            .unwrap();
+        assert!(
+            f.unlock(f.now + chrono::Duration::days(2)).is_err(),
+            "a Standard grant cannot become Administrator after a local role change"
+        );
+
+        let mut f = Fixture::new(true);
+        f.store
+            .conn
+            .execute("UPDATE users SET email='another@example.test'", [])
+            .unwrap();
+        assert!(
+            f.unlock(f.now).is_err(),
+            "only the owner email can unlock an Administrator grant"
         );
     }
     #[test]

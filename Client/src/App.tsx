@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pageAllowed } from "./utils/accountAccess";
 import { Modal } from "./components/ui/Modal";
 import { useGym } from "./context/GymContext";
 import { AppLayout } from "./layout/AppLayout";
@@ -23,7 +24,8 @@ export default function App() {
               return <SessionStartup error={desktop?.error} onRetry={desktop ? () => { void desktop.refresh().catch(() => {}); } : undefined}/>;
        if (native ? desktop?.authStatus?.requiresLogin && !desktop.authStatus.authenticated : !authenticated)
               return <LoginPage onLogin={() => setAuthenticated(true)} />;
-       const content = <PageContent page={page} navigate={setPage} />;
+       const visiblePage = pageAllowed(page,desktop?.authStatus) ? page : 'Dashboard';
+       const content = <PageContent page={visiblePage} navigate={setPage} />;
        const logout = () => {
               if (native) {
                      setSelected(null);
@@ -37,7 +39,7 @@ export default function App() {
        return (
               <NfcAttendanceProvider>
                      <AppLayout
-                            page={page}
+                            page={visiblePage}
                             setPage={setPage}
                             onSelect={setSelected}
                             onLogout={logout}

@@ -9,7 +9,7 @@ export class MemberService {
   pool: Pool;
   automaticEnrollment: boolean;
   constructor(pool: Pool, automaticEnrollment = false) { this.pool = pool; this.automaticEnrollment = automaticEnrollment; }
-  protected async transaction(scope: Omit<Scope, 'gymId'> & { gymId?: string }, write: boolean, run: (db: any, role: string, gymId: string) => Promise<unknown>) {
+  protected async transaction(scope: Omit<Scope, 'gymId'> & { gymId?: string }, write: boolean, run: (db: any, role: string, gymId: string, accountEmail: string) => Promise<unknown>) {
     if (scope.gymId !== undefined) uuid(scope.gymId);
     uuid(scope.deviceId); uuid(scope.userId);
     if (typeof scope.deviceSecret !== 'string' || !/^[a-f0-9]{64}$/.test(scope.deviceSecret)) throw new ApiError(403, 'device_not_authorized');
@@ -23,15 +23,15 @@ export class MemberService {
       // Serializes sequence allocation AND commit; BIGSERIAL alone loses late commits.
       const gym = await db.query('SELECT id FROM armstrong.gyms WHERE id=$1 FOR UPDATE', [gymId]);
       if (!gym.rowCount) throw new ApiError(403, 'gym_not_authorized');
-      const staff = await db.query('SELECT role FROM armstrong.staff WHERE gym_id=$1 AND user_id=$2 AND active', [gymId, scope.userId]);
-      if (!staff.rowCount) throw new ApiError(403, 'staff_not_authorized');
+      const staff = await db.query('SELECT role,email FROM armstrong.account_access($1,$2)', [gymId, scope.userId]);
+      if (!staff.rowCount || !['Administrator','Reception'].includes(staff.rows[0].role)) throw new ApiError(403, 'staff_not_authorized');
       const device = await db.query('SELECT secret_sha256,can_write FROM armstrong.devices WHERE gym_id=$1 AND id=$2 AND active', [gymId, scope.deviceId]);
       const digest = createHash('sha256').update(scope.deviceSecret).digest();
       // A verified active Administrator can edit from any active enrolled
       // device. Device proof and revocation are still checked on every request.
       const canWrite = staff.rows[0].role === 'Administrator' || device.rows[0]?.can_write === true;
       if (!device.rowCount || !timingSafeEqual(digest, Buffer.from(device.rows[0].secret_sha256,'hex')) || (write && !canWrite)) throw new ApiError(403,'device_not_authorized');
-      const result = await run(db, staff.rows[0].role, gymId);
+      const result = await run(db, staff.rows[0].role, gymId, staff.rows[0].email);
       await db.query('COMMIT'); return result;
     } catch (error) { await db.query('ROLLBACK'); throw error; }
     finally { db.release(); }
@@ -55,7 +55,8 @@ export class MemberService {
           if (details.deviceId !== enrollment.deviceId) throw new ApiError(503,'service_unavailable');
           throw new ApiError(403,'production_profile_reset_required',details);
         }
-        return reply.rows[0].enrollment;
+        const enrolled = reply.rows[0].enrollment;
+        return enrolled.staff?.role === 'Reception' ? {...enrolled,accountPolicyVersion:1} : enrolled;
       } catch (error) {
         if ((error as {code?: string}).code === '42501') throw new ApiError(403,'registration_not_authorized');
         throw error;
@@ -68,7 +69,7 @@ export class MemberService {
       const staff = (await db.query('SELECT display_name FROM armstrong.staff WHERE gym_id=$1 AND user_id=$2 AND active', [gymId, userId])).rows[0];
       const device = (await db.query('SELECT can_write FROM armstrong.devices WHERE gym_id=$1 AND id=$2 AND active', [gymId, enrollment.deviceId])).rows[0];
       if (!gym || !staff || !device) throw new ApiError(403, 'registration_not_authorized');
-      return { protocolVersion: 1, gym: { id: gymId, name: gym.name }, staff: { id: userId, name: staff.display_name, role }, device: { id: enrollment.deviceId, canWrite: role === 'Administrator' || device.can_write === true } };
+      return { protocolVersion: 1, gym: { id: gymId, name: gym.name }, staff: { id: userId, name: staff.display_name, role }, device: { id: enrollment.deviceId, canWrite: role === 'Administrator' || device.can_write === true }, ...(role === 'Reception' ? {accountPolicyVersion:1} : {}) };
     });
   }
   async push(scope: Scope, body: unknown) {

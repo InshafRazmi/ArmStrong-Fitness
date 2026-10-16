@@ -78,7 +78,7 @@ export function LoginPage({ onLogin }: { onLogin: () => void }) {
                                                                );
                                                                setError("");
                                                         }}
-                                                        placeholder={native ? "Administrator email" : "Enter username"}
+                                                        placeholder={native ? "Account email" : "Enter username"}
                                                  />
                                           </div>
                                    </label>

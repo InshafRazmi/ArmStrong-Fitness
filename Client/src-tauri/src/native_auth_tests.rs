@@ -57,9 +57,9 @@ impl Fixture {
     }
     fn responses(&self) -> Vec<Value> {
         vec![
-            json!({"access_token":"mock-access-token","refresh_token":"unused-refresh-token","token_type":"bearer","expires_in":3600,"expires_at":Utc::now().timestamp()+3600,"user":{"id":self.subject,"email":"admin@example.test","user_metadata":{"role":"Administrator","gymId":"forged"}}}),
-            json!({"id":self.subject,"email":"admin@example.test","user_metadata":{"role":"Administrator"}}),
-            json!({"protocolVersion":1,"gym":{"id":self.gym,"name":"Test gym"},"staff":{"id":self.subject,"name":"Test administrator","role":"Administrator"},"device":{"id":self.device,"canWrite":true}}),
+            json!({"access_token":"mock-access-token","refresh_token":"unused-refresh-token","token_type":"bearer","expires_in":3600,"expires_at":Utc::now().timestamp()+3600,"user":{"id":self.subject,"email":"armstrong@gmail.com","user_metadata":{"role":"Administrator","gymId":"forged"}}}),
+            json!({"id":self.subject,"email":"armstrong@gmail.com","user_metadata":{"role":"Administrator"}}),
+            json!({"protocolVersion":1,"accountPolicyVersion":1,"gym":{"id":self.gym,"name":"Test gym"},"staff":{"id":self.subject,"name":"Test administrator","role":"Administrator"},"device":{"id":self.device,"canWrite":true}}),
         ]
     }
     fn mock(&self) -> Mock {
@@ -78,7 +78,7 @@ impl Fixture {
             &self.config,
             &self.device,
             "a".repeat(64),
-            "admin@example.test",
+            "armstrong@gmail.com",
             "private-test-password",
         )
     }
@@ -171,13 +171,12 @@ fn renewal_reset_directives_require_password_sign_in_without_creating_a_new_devi
 }
 
 #[test]
-fn renewal_refuses_account_substitution_demoted_roles_and_foreign_gyms_without_local_grants() {
+fn renewal_refuses_account_substitution_and_foreign_gyms_without_local_grants() {
     let f = Fixture::new();
     let state = f.login(&mut f.mock()).unwrap().renewal().unwrap();
     for (stage, field, value, requests) in [
         (0, "subject", json!(id()), 1),
         (1, "subject", json!(id()), 2),
-        (2, "role", json!("Reception"), 3),
         (2, "gym", json!(id()), 3),
     ] {
         let mut responses = f.responses();
@@ -364,16 +363,16 @@ fn native_auth_mock_bad_token_expiry_email_and_credentials_fail_before_identity_
         (
             "forged".into(),
             "a".repeat(64),
-            "admin@example.test",
+            "armstrong@gmail.com",
             "password",
         ),
         (
             f.device.clone(),
             "a".repeat(63),
-            "admin@example.test",
+            "armstrong@gmail.com",
             "password",
         ),
-        (f.device.clone(), "a".repeat(64), "admin@example.test", ""),
+        (f.device.clone(), "a".repeat(64), "armstrong@gmail.com", ""),
         (f.device.clone(), "a".repeat(64), "", "password"),
     ] {
         let mut mock = Mock {
@@ -465,7 +464,7 @@ fn native_auth_connection_errors_identify_stage_and_cause_without_credentials_or
                 "private-test-password",
                 "mock-access-token",
                 "unused-refresh-token",
-                "admin@example.test",
+                "armstrong@gmail.com",
                 f.device.as_str(),
                 f.subject.as_str(),
                 f.gym.as_str(),
@@ -768,7 +767,7 @@ fn native_auth_mock_existing_actor_ids_are_preserved_and_email_collisions_refuse
     f.store
         .conn
         .execute(
-            "INSERT INTO users VALUES(?1,?1,'admin@example.test','Other account',1,1)",
+            "INSERT INTO users VALUES(?1,?1,'armstrong@gmail.com','Other account',1,1)",
             [id()],
         )
         .unwrap();
@@ -818,4 +817,64 @@ fn native_auth_mock_readonly_device_cannot_upload_or_acknowledge_pending_members
     assert_eq!(f.store.snapshot().unwrap()["pending"], pending);
     assert_eq!(f.store.snapshot().unwrap()["memberSync"]["acknowledged"], 0);
     assert!(f.store.removal_session.is_some());
+}
+
+#[test]
+fn renewal_accepts_server_demotion_without_retaining_administrator_access() {
+    let f = Fixture::new();
+    let state = f.login(&mut f.mock()).unwrap().renewal().unwrap();
+    let mut responses = f.responses();
+    responses[2]["staff"]["role"] = json!("Reception");
+    let mut mock = Mock {
+        replies: responses.into_iter().map(|v| Ok(reply(v))).collect(),
+        requests: vec![],
+    };
+    let verified = renew(&mut mock, &f.config, &state)
+        .unwrap_or_else(|_| panic!("verified role demotion must renew"));
+    assert!(!verified.is_administrator());
+}
+#[test]
+fn only_verified_owner_email_can_receive_administrator_role() {
+    let f = Fixture::new();
+    let mut responses = f.responses();
+    responses[0]["user"]["email"] = json!("another@example.test");
+    responses[1]["email"] = json!("another@example.test");
+    let mut mock = Mock {
+        replies: responses.into_iter().map(|v| Ok(reply(v))).collect(),
+        requests: vec![],
+    };
+    let verified = login(
+        &mut mock,
+        &f.config,
+        &f.device,
+        "a".repeat(64),
+        "another@example.test",
+        "secret-password",
+    )
+    .unwrap();
+    assert!(
+        !verified.is_administrator(),
+        "a mismatched server role cannot make another email Administrator"
+    );
+}
+
+#[test]
+fn standard_login_requires_a_server_that_enforces_the_account_policy() {
+    let f = Fixture::new();
+    let mut responses = f.responses();
+    responses[2]["staff"]["role"] = json!("Reception");
+    responses[2]
+        .as_object_mut()
+        .unwrap()
+        .remove("accountPolicyVersion");
+    let mut mock = Mock {
+        replies: responses.into_iter().map(|v| Ok(reply(v))).collect(),
+        requests: vec![],
+    };
+    assert!(f
+        .login(&mut mock)
+        .err()
+        .unwrap()
+        .contains("updated Armstrong server"));
+    assert_eq!(f.count("users"), 0);
 }

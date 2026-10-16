@@ -253,3 +253,7 @@ body{min-width:320px}
 @media(max-width:1100px){.member-detail-summary{grid-template-columns:1fr 1fr}.member-modal.form-modal.member-drawer{padding:24px 18px}}
 @media(max-width:600px){.member-column-options{grid-template-columns:1fr}.member-detail-fields{grid-template-columns:1fr}.checkout-member-summary{grid-template-columns:1fr 1fr}.checkout-member-summary>div:first-child{grid-column:1/-1}}
 @media(max-height:800px){.dashboard-page .income-card,.dashboard-page .expiry-card{min-height:230px;max-height:280px}.income-chart{max-height:100px}.expiry-scroll{max-height:160px}.income-total{font-size:20px}}
+
+/* Standard accounts retain operational counts without financial panels. */
+.dashboard-page.standard-dashboard .kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dashboard-page.standard-dashboard .dashboard-grid{grid-template-areas:"members staff actions" "chart expiry expiry"}

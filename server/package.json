@@ -15,6 +15,8 @@
     "auth:check": "node --env-file-if-exists=.env scripts/check-admin-auth.ts",
     "registration:check": "node --env-file-if-exists=.env scripts/register-administrator.ts check",
     "registration:apply": "node --env-file-if-exists=.env scripts/register-administrator.ts apply",
+    "accounts:check": "node scripts/register-standard-account.ts check",
+    "accounts:approve": "node scripts/register-standard-account.ts apply",
     "setup:check": "node --env-file-if-exists=.env scripts/check-setup.ts",
     "api:check": "node --env-file-if-exists=.env scripts/check-api.ts",
     "desktop:config:check": "node --env-file-if-exists=.env scripts/provision-desktop-config.ts check",
@@ -40,6 +42,8 @@
     "test:integration:staff-rejoin": "node --env-file-if-exists=.env.test --test --test-isolation=none test/staff-rejoin.integration.ts",
     "test:integration:administrator-login": "node --env-file-if-exists=.env.test --test --test-isolation=none test/administrator-login.integration.ts",
     "test:existing-member-contract": "node --test --test-isolation=none test/existing-member-native.fixture.ts",
+    "test:standard-contract": "node --test --test-isolation=none test/standard-native.fixture.ts",
+    "test:integration:accounts": "node --env-file-if-exists=.env.test --test --test-isolation=none test/standard-accounts.integration.ts",
     "test:integration:existing-members": "node --env-file-if-exists=.env.test --test --test-isolation=none test/existing-members.integration.ts"
   },
   "dependencies": {

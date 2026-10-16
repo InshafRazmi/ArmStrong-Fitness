@@ -37,7 +37,7 @@ export function Topbar({ title, onSelect, onLogout }: { title: string; onSelect:
       </button>
       <button className="profile" onClick={onLogout} disabled={mode === 'desktop' && !desktop?.authStatus?.authenticated} title={mode === 'desktop' && !desktop?.authStatus?.authenticated ? 'Sign in to use this computer' : 'Sign out'}>
         <span className="avatar small">{mode === 'desktop' ? (desktop?.authStatus?.userName?.[0] ?? 'L') : 'P'}</span>
-        <span><b>{mode === 'desktop' ? (desktop?.authStatus?.userName ?? 'Local operator') : 'Prinzz'}</b><small>{mode === 'desktop' ? (desktop?.authStatus?.authenticated ? 'Administrator · Sign out' : 'Unauthenticated') : 'Administrator · Sign out'}</small></span>
+        <span><b>{mode === 'desktop' ? (desktop?.authStatus?.userName ?? 'Local operator') : 'Prinzz'}</b><small>{mode === 'desktop' ? (desktop?.authStatus?.authenticated ? `${desktop.authStatus.role === 'Administrator' ? 'Administrator' : 'Standard user'} · Sign out` : 'Unauthenticated') : 'Administrator · Sign out'}</small></span>
       </button>
     </div>
   </header>

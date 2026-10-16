@@ -188,7 +188,7 @@ try {
   const lockedAuth = {requiresLogin:true,configured:true,authenticated:false,canWrite:false,userName:null,role:null,expiresAt:null,reason:'Approved Administrator sign-in required'}
   const lockedValue = {...value,desktop:{...value.desktop,snapshot:null,authStatus:lockedAuth,login:unexpected,logout:unexpected}}
   const nativeLogin = renderToStaticMarkup(h(GymContext.Provider,{value:lockedValue},h(App)))
-  assert.ok(nativeLogin.includes('login-page') && nativeLogin.includes('Administrator email') && nativeLogin.includes('Internet access is required') && nativeLogin.includes('Computer registration'))
+  assert.ok(nativeLogin.includes('login-page') && nativeLogin.includes('Account email') && nativeLogin.includes('Internet access is required') && nativeLogin.includes('Computer registration'))
   assert.ok(!nativeLogin.includes('SQLite member') && !nativeLogin.includes('OFFLINE-READY ACCESS') && !nativeLogin.includes('class="app"'))
   assert.ok(!nativeLogin.includes('Continue offline'), 'fresh computers cannot invent offline authorization')
   const offlineLogin = renderToStaticMarkup(h(GymContext.Provider,{value:{...lockedValue,desktop:{...lockedValue.desktop,authStatus:{...lockedAuth,offlineUntil:'2026-10-12T10:00:00Z'}}}},h(App)))
@@ -198,6 +198,26 @@ try {
   const signedIn = renderToStaticMarkup(h(GymContext.Provider,{value:{...value,desktop:{...value.desktop,authStatus:{...lockedAuth,authenticated:true,canWrite:true,userName:'Verified Administrator',role:'Administrator',expiresAt:'2026-10-04T12:00:00Z'}}}},h(App)))
   assert.ok(signedIn.includes('Administrator · Sign out') && signedIn.includes('class="app"') && signedIn.includes('Total Members') && !signedIn.includes('Signed in as') && !signedIn.includes('Administrator access') && !signedIn.includes('local test build'))
   console.log('PASS native sign-in gate, missing configuration and verified user shell')
+  const standard = {...value,desktop:{...value.desktop,authStatus:{...lockedAuth,authenticated:true,canWrite:true,userName:'Approved account',role:'Reception',expiresAt:'2026-10-04T12:00:00Z'}}}
+  const renderStandard = component => renderToStaticMarkup(h(GymContext.Provider,{value:standard},component))
+  const standardApp = renderStandard(h(App))
+  assert.ok(standardApp.includes('Standard user · Sign out') && standardApp.includes('Total Members') && standardApp.includes('Attendance trend'))
+  for (const text of ['Today’s Income','Income trend','Payments + retail sales','income-total','income-chart','Rs.','<span>Reports</span>','<span>Expenses</span>','<span>Staff</span>','<span>Sales &amp; Inventory</span>','New sale']) assert.ok(!standardApp.includes(text), 'Standard dashboard excludes '+text)
+  for (const page of ['Reports','Expenses','Sales & Inventory','Staff','Memberships']) {
+    const html=renderStandard(h(PageContent,{page,navigate:unexpected}))
+    assert.ok(html.includes('Total Members') && !html.includes('income-total') && !html.includes('Today’s Income'), 'Direct navigation is restricted: '+page)
+  }
+  const standardPayments=renderStandard(h(PageContent,{page:'Payments',navigate:unexpected}))
+  for (const text of ['Receive payment','Renew membership','Receipt','123.45','Stored membership invoice']) assert.ok(standardPayments.includes(text), 'Standard transaction access: '+text)
+  for (const text of ['Training invoice','New invoice','>Reverse</button>']) assert.ok(!standardPayments.includes(text),'Standard payment controls exclude '+text)
+  const standardMembers=renderStandard(h(PageContent,{page:'Members',navigate:unexpected}))
+  assert.ok(standardMembers.includes('Add member') && standardMembers.includes('>Receive</button>'))
+  const standardSettings=renderStandard(h(PageContent,{page:'Settings',navigate:unexpected}))
+  for (const text of ['Gym profile','Users &amp; roles','Backup &amp; restore']) assert.ok(!standardSettings.includes(text),'Restricted setting '+text)
+  const directPrivateSetting=renderStandard(h(DesktopSettingsPanel,{tab:'Backup & restore'}))
+  assert.ok(directPrivateSetting.includes('requires Administrator access') && !directPrivateSetting.includes('Export backup'))
+  console.log('PASS Standard user dashboard, direct-route and settings restrictions; member/payment/renewal/receipt access')
+
 
 
   const { ReceiptView } = await server.ssrLoadModule('/src/desktop/ReceiptView.tsx')

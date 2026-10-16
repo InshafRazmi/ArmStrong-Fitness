@@ -14,6 +14,7 @@ export async function verifyBusinessReadiness(client: { query(sql: string, value
     throw new ServerConfigurationError('Business synchronization schema or restricted runtime permissions are missing');
   }
   const result = (await client.query(`SELECT
+    has_function_privilege(current_user,'armstrong.account_access(uuid,uuid)','EXECUTE') AS account_access,
     has_column_privilege(current_user,'armstrong.business_records','data','UPDATE') AS record_update,
     has_column_privilege(current_user,'armstrong.business_references','target_id','UPDATE') AS reference_update,
     has_column_privilege(current_user,'armstrong.gyms','business_sequence','UPDATE') AS sequence_update,

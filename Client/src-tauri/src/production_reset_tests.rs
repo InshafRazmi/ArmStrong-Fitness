@@ -28,9 +28,9 @@ impl HttpsExchange for ResetExchange {
         self.step += 1;
         let body = match self.step {
             1 => {
-                json!({"access_token":"private-reset-token","token_type":"bearer","expires_in":self.duration,"user":{"id":self.subject,"email":"admin@example.test"}})
+                json!({"access_token":"private-reset-token","token_type":"bearer","expires_in":self.duration,"user":{"id":self.subject,"email":"armstrong@gmail.com"}})
             }
-            2 => json!({"id":self.subject,"email":"admin@example.test"}),
+            2 => json!({"id":self.subject,"email":"armstrong@gmail.com"}),
             3 => {
                 let details =
                     json!({"resetId":self.reset,"gymId":self.gym,"deviceId":self.old_device});
@@ -166,7 +166,7 @@ fn proof(
         auth.config.as_ref().unwrap(),
         old,
         "a".repeat(64),
-        "admin@example.test",
+        "armstrong@gmail.com",
         "private-reset-password",
     )
 }

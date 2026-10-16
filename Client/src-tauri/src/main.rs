@@ -21,14 +21,16 @@ struct Database(Mutex<Store>, Arc<armstrong_core::DesktopAuth>);
 fn member_table_preferences(
     db: State<Database>,
 ) -> Result<armstrong_core::MemberTablePreferences, String> {
-    db.access(false)?.member_table_preferences()
+    db.access(false, "member_table_preferences")?
+        .member_table_preferences()
 }
 #[tauri::command]
 fn save_member_table_preferences(
     db: State<Database>,
     preferences: armstrong_core::MemberTablePreferences,
 ) -> Result<armstrong_core::MemberTablePreferences, String> {
-    db.access(false)?.save_member_table_preferences(preferences)
+    db.access(false, "save_member_table_preferences")?
+        .save_member_table_preferences(preferences)
 }
 #[tauri::command]
 fn nfc_reader_snapshot(
@@ -37,9 +39,9 @@ fn nfc_reader_snapshot(
     reader.snapshot()
 }
 impl Database {
-    fn access(&self, write: bool) -> Result<MutexGuard<'_, Store>, String> {
+    fn access(&self, write: bool, command: &str) -> Result<MutexGuard<'_, Store>, String> {
         let mut store = self.0.lock().map_err(|_| "Database unavailable")?;
-        self.1.authorize(&mut store, write)?;
+        self.1.authorize_command(&mut store, write, command)?;
         Ok(store)
     }
 }
@@ -112,8 +114,8 @@ async fn prepare_native_device(
 }
 #[tauri::command]
 fn foundation_snapshot(db: State<Database>) -> Result<serde_json::Value, String> {
-    let store = db.access(false)?;
-    let mut snapshot = store.snapshot()?;
+    let store = db.access(false, "foundation_snapshot")?;
+    let mut snapshot = store.account_snapshot()?;
     db.1.member_sync_status(&store, &mut snapshot);
     Ok(snapshot)
 }
@@ -122,7 +124,7 @@ async fn synchronize_members(
     db: State<'_, Database>,
 ) -> Result<armstrong_core::MemberSyncOutcome, String> {
     let job = {
-        let store = db.access(false)?;
+        let store = db.access(false, "synchronize_members")?;
         db.1.prepare_member_sync(&store)?
     };
     let auth = db.1.clone();
@@ -137,7 +139,7 @@ fn preview_business_retry(
     db: State<Database>,
     batch_id: String,
 ) -> Result<serde_json::Value, String> {
-    let store = db.access(false)?;
+    let store = db.access(false, "preview_business_retry")?;
     db.1.prepare_member_sync(&store)?;
     store.preview_business_retry(&batch_id)
 }
@@ -146,7 +148,7 @@ fn retry_business_transaction(
     db: State<Database>,
     input: BusinessRetryInput,
 ) -> Result<serde_json::Value, String> {
-    let mut store = db.access(true)?;
+    let mut store = db.access(true, "retry_business_transaction")?;
     db.1.prepare_member_sync(&store)?;
     store.retry_business_transaction(input)
 }
@@ -156,7 +158,7 @@ async fn recover_initial_gym_profile(
     input: armstrong_core::InitialProfileRecoveryInput,
 ) -> Result<serde_json::Value, String> {
     let job = {
-        let mut store = db.access(true)?;
+        let mut store = db.access(true, "recover_initial_gym_profile")?;
         db.1.prepare_initial_profile_recovery(&mut store, input)?
     };
     let auth = db.1.clone();
@@ -166,120 +168,126 @@ async fn recover_initial_gym_profile(
             .map_err(|_| {
                 "Native profile recovery unavailable; saved records remain retained".to_string()
             })??;
-    let mut store = db.access(true)?;
+    let mut store = db.access(true, "recover_initial_gym_profile")?;
     db.1.finish_initial_profile_recovery(&mut store, outcome)
 }
 #[tauri::command]
 fn save_plan(db: State<Database>, input: PlanInput) -> Result<(), String> {
-    db.access(true)?.save_plan(input)
+    db.access(true, "save_plan")?.save_plan(input)
 }
 #[tauri::command]
 fn save_member(db: State<Database>, input: MemberInput) -> Result<(), String> {
-    db.access(true)?.save_member(input)
+    db.access(true, "save_member")?.save_member(input)
 }
 #[tauri::command]
 fn register_existing_member(
     db: State<Database>,
     input: ExistingMemberInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.register_existing_member(input)
+    db.access(true, "register_existing_member")?
+        .register_existing_member(input)
 }
 #[tauri::command]
 fn save_trainer(db: State<Database>, input: TrainerInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.save_trainer(input)
+    db.access(true, "save_trainer")?.save_trainer(input)
 }
 #[tauri::command]
 fn delete_staff(
     db: State<Database>,
     input: StaffRemovalInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.delete_staff(input)
+    db.access(true, "delete_staff")?.delete_staff(input)
 }
 #[tauri::command]
 fn register_member_with_trainer(
     db: State<Database>,
     input: StaffRegisterInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.register_member_with_trainer(input)
+    db.access(true, "register_member_with_trainer")?
+        .register_member_with_trainer(input)
 }
 #[tauri::command]
 fn save_member_with_trainer(db: State<Database>, input: StaffMemberInput) -> Result<(), String> {
-    db.access(true)?.save_member_with_trainer(input)
+    db.access(true, "save_member_with_trainer")?
+        .save_member_with_trainer(input)
 }
 #[tauri::command]
 fn create_training_charge(
     db: State<Database>,
     input: TrainingChargeInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.create_training_charge(input)
+    db.access(true, "create_training_charge")?
+        .create_training_charge(input)
 }
 #[tauri::command]
 fn receive_combined_payment(
     db: State<Database>,
     input: CombinedPaymentInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.receive_combined_payment(input)
+    db.access(true, "receive_combined_payment")?
+        .receive_combined_payment(input)
 }
 #[tauri::command]
 fn pay_staff(db: State<Database>, input: StaffPayoutInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.pay_staff(input)
+    db.access(true, "pay_staff")?.pay_staff(input)
 }
 #[tauri::command]
 fn register_member(
     db: State<Database>,
     input: RegisterMemberInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.register_member(input)
+    db.access(true, "register_member")?.register_member(input)
 }
 #[tauri::command]
 fn add_membership_period(db: State<Database>, input: PeriodInput) -> Result<(), String> {
-    db.access(true)?.add_period(input)
+    db.access(true, "add_membership_period")?.add_period(input)
 }
 #[tauri::command]
 fn save_gym_profile(db: State<Database>, input: ProfileInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.save_profile(input)
+    db.access(true, "save_gym_profile")?.save_profile(input)
 }
 #[tauri::command]
 fn record_attendance(
     db: State<Database>,
     input: AttendanceInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.record_attendance(input)
+    db.access(true, "record_attendance")?
+        .record_attendance(input)
 }
 #[tauri::command]
 fn record_payment(db: State<Database>, input: PaymentInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.record_payment(input)
+    db.access(true, "record_payment")?.record_payment(input)
 }
 #[tauri::command]
 fn record_expense(db: State<Database>, input: ExpenseInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.record_expense(input)
+    db.access(true, "record_expense")?.record_expense(input)
 }
 #[tauri::command]
 fn save_product(db: State<Database>, input: ProductInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.save_product(input)
+    db.access(true, "save_product")?.save_product(input)
 }
 #[tauri::command]
 fn adjust_stock(db: State<Database>, input: StockInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.adjust_stock(input)
+    db.access(true, "adjust_stock")?.adjust_stock(input)
 }
 #[tauri::command]
 fn complete_sale(db: State<Database>, input: SaleInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.complete_sale(input)
+    db.access(true, "complete_sale")?.complete_sale(input)
 }
 #[tauri::command]
 fn preview_restore(
     db: State<Database>,
     input: BackupEnvelope,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.preview_restore(input)
+    db.access(true, "preview_restore")?.preview_restore(input)
 }
 #[tauri::command]
 fn export_backup(db: State<Database>) -> Result<serde_json::Value, String> {
-    db.access(false)?.export_backup()
+    db.access(false, "export_backup")?.export_backup()
 }
 #[tauri::command]
 fn restore_backup(db: State<Database>, token: String) -> Result<serde_json::Value, String> {
-    db.access(true)?.restore_backup(token)
+    db.access(true, "restore_backup")?.restore_backup(token)
 }
 #[tauri::command]
 fn export_report(
@@ -287,7 +295,7 @@ fn export_report(
     kind: String,
     range: Option<ReportRange>,
 ) -> Result<serde_json::Value, String> {
-    db.access(false)?
+    db.access(false, "export_report")?
         .export_report_range(kind, range.unwrap_or_default())
 }
 #[tauri::command]
@@ -296,7 +304,8 @@ fn report_document(
     kind: String,
     range: ReportRange,
 ) -> Result<serde_json::Value, String> {
-    db.access(false)?.report_document(kind, range)
+    db.access(false, "report_document")?
+        .report_document(kind, range)
 }
 #[tauri::command]
 async fn save_report_pdf(
@@ -306,7 +315,7 @@ async fn save_report_pdf(
     suggested_name: String,
 ) -> Result<Option<serde_json::Value>, String> {
     {
-        drop(db.access(false)?);
+        drop(db.access(false, "save_report_pdf")?);
     }
     let pdf = armstrong_core::decode_report_pdf(&pdf_base64)?;
     let filename = armstrong_core::report_filename(&suggested_name)?;
@@ -329,94 +338,114 @@ async fn save_report_pdf(
         .into_path()
         .map_err(|_| "Choose a local folder for the PDF")?;
     // Recheck access after the user returns from the dialog; never hold the DB lock while choosing a file.
-    db.access(false)?.save_report_pdf_at(&path, &pdf).map(Some)
+    db.access(false, "save_report_pdf")?
+        .save_report_pdf_at(&path, &pdf)
+        .map(Some)
 }
 #[tauri::command]
 fn report_summary(db: State<Database>, range: ReportRange) -> Result<serde_json::Value, String> {
-    db.access(false)?.report_summary(range)
+    db.access(false, "report_summary")?.report_summary(range)
 }
 #[tauri::command]
 fn create_invoice(db: State<Database>, input: InvoiceInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.create_invoice(input)
+    db.access(true, "create_invoice")?.create_invoice(input)
 }
 #[tauri::command]
 fn allocate_payment(
     db: State<Database>,
     input: AllocationInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.allocate_payment(input)
+    db.access(true, "allocate_payment")?.allocate_payment(input)
 }
 #[tauri::command]
 fn receive_payment(
     db: State<Database>,
     input: ReceivePaymentInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.receive_payment(input)
+    db.access(true, "receive_payment")?.receive_payment(input)
 }
 #[tauri::command]
 fn renew_membership_checkout(
     db: State<Database>,
     input: RenewalCheckoutInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.renew_membership_checkout(input)
+    db.access(true, "renew_membership_checkout")?
+        .renew_membership_checkout(input)
 }
 #[tauri::command]
 fn renew_membership(db: State<Database>, input: RenewalInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.renew_membership(input)
+    db.access(true, "renew_membership")?.renew_membership(input)
 }
 #[tauri::command]
 fn reverse_payment(db: State<Database>, input: ReversalInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.reverse_payment(input)
+    db.access(true, "reverse_payment")?.reverse_payment(input)
 }
 #[tauri::command]
 fn payment_receipt(db: State<Database>, payment_id: String) -> Result<serde_json::Value, String> {
-    db.access(false)?.payment_receipt(payment_id)
+    db.access(false, "payment_receipt")?
+        .payment_receipt(payment_id)
 }
 #[tauri::command]
 fn preview_member_conflict(
     db: State<Database>,
     conflict_id: String,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.preview_member_conflict(&conflict_id)
+    db.access(true, "preview_member_conflict")?
+        .preview_member_conflict(&conflict_id)
 }
 #[tauri::command]
 fn resolve_member_conflict(
     db: State<Database>,
     input: MemberConflictInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.resolve_member_conflict(input)
+    db.access(true, "resolve_member_conflict")?
+        .resolve_member_conflict(input)
 }
 #[tauri::command]
 fn archive_member(
     db: State<Database>,
     input: MemberRemovalInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.archive_member(input)
+    db.access(true, "archive_member")?.archive_member(input)
 }
 #[tauri::command]
 fn delete_member(
     db: State<Database>,
     input: MemberRemovalInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.delete_member(input)
+    db.access(true, "delete_member")?.delete_member(input)
 }
 #[tauri::command]
 fn record_staff_attendance(
     db: State<Database>,
     input: StaffAttendanceInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.record_staff_attendance(input)
+    db.access(true, "record_staff_attendance")?
+        .record_staff_attendance(input)
 }
 #[tauri::command]
 fn record_nfc_attendance(
     db: State<Database>,
     input: AttendanceInput,
 ) -> Result<serde_json::Value, String> {
-    db.access(true)?.record_nfc_attendance(input)
+    db.access(true, "record_nfc_attendance")?
+        .record_nfc_attendance(input)
 }
 #[tauri::command]
 fn void_expense(db: State<Database>, input: ExpenseVoidInput) -> Result<serde_json::Value, String> {
-    db.access(true)?.void_expense(input)
+    db.access(true, "void_expense")?.void_expense(input)
+}
+#[cfg(feature = "ui-smoke")]
+#[tauri::command]
+fn smoke_standard_account(db: State<Database>, enabled: bool) -> Result<(), String> {
+    let mut store = db.0.lock().map_err(|_| "Database unavailable")?;
+    if serde_json::to_value(db.1.status(&store)?).map_err(|_| "Account fixture unavailable")?
+        ["configured"]
+        == true
+    {
+        return Err("Account fixture requires an unconfigured isolated smoke profile".into());
+    }
+    store.ui_smoke_standard_account(enabled)
 }
 #[cfg(feature = "ui-smoke")]
 #[tauri::command]
@@ -592,6 +621,7 @@ fn main() {
             member_table_preferences,
             save_member_table_preferences,
             report_summary,
+            smoke_standard_account,
             smoke_finished,
             smoke_progress
         ])

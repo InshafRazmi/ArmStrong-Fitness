@@ -131,6 +131,8 @@ struct Device {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Enrollment {
     protocol_version: i64,
+    #[serde(default)]
+    account_policy_version: Option<i64>,
     gym: Gym,
     staff: Staff,
     device: Device,
@@ -528,12 +530,23 @@ fn complete(
     if expires_at <= Utc::now() {
         return Err("Account session expired during enrollment; sign in again".into());
     }
+    let role = if verified
+        .email
+        .eq_ignore_ascii_case(super::account_access::ADMINISTRATOR_EMAIL)
+    {
+        enrollment.staff.role
+    } else {
+        Role::Reception
+    };
+    if matches!(role, Role::Reception) && enrollment.account_policy_version != Some(1) {
+        return Err("Standard account access requires the updated Armstrong server; ask the Administrator to finish the account update".into());
+    }
     Ok(VerifiedEnrollment {
         scope,
         subject: verified.id,
         email: verified.email,
         name,
-        role: enrollment.staff.role,
+        role,
         can_write: enrollment.device.can_write,
         token: tokens.access_token,
         refresh_token: tokens.refresh_token,
@@ -590,9 +603,9 @@ pub(super) fn renew(
             tokens,
             started,
         )?;
-        if verified.scope != state.scope || !verified.is_administrator() {
+        if verified.scope != state.scope {
             exchange.refused = true;
-            return Err("Renewal scope or Administrator permission changed".into());
+            return Err("Renewal scope changed".into());
         }
         Ok(verified)
     })();

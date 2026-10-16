@@ -15,6 +15,34 @@ function text(value: unknown): string {
   return value.trim();
 }
 
+export type StandardRegistration = { gymId: string; email: string; name: string };
+
+// Owner CLI only; role is fixed and is never an input from an account form.
+export async function registerStandardAccount(client: Client, verifiedOwnerId: string, requested: StandardRegistration, apply = false) {
+  const actor = uuid(verifiedOwnerId), gym = uuid(requested.gymId);
+  const email = requested.email.trim().toLowerCase(), name = text(requested.name);
+  if (email === 'armstrong@gmail.com' || email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) fail('Choose a non-admin account email');
+  await client.query(apply ? 'BEGIN' : 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  try {
+    if (apply) await client.query('SELECT id FROM armstrong.gyms WHERE id=$1 FOR UPDATE', [gym]);
+    const owner = (await client.query('SELECT role FROM armstrong.account_access($1,$2)', [gym,actor])).rows;
+    if (owner.length !== 1 || owner[0].role !== 'Administrator') fail('The approved Administrator must authorize this registration');
+    const identities = (await client.query('SELECT id FROM auth.users WHERE lower(email)=$1 AND email_confirmed_at IS NOT NULL AND deleted_at IS NULL', [email])).rows;
+    if (identities.length !== 1) fail('Create and confirm this Auth account before approving gym access');
+    const user = String(identities[0].id);
+    const registered = (await client.query('SELECT gym_id,display_name,role,active FROM armstrong.staff WHERE user_id=$1', [user])).rows;
+    if (registered.some(row => row.gym_id !== gym) || registered.length > 1) fail('Account already belongs to another gym');
+    let state = registered.length ? (registered[0].role === 'Reception' && registered[0].active === true && registered[0].display_name === name ? 'existing' : 'update') : 'create';
+    if (apply) {
+      const result = (await client.query('SELECT armstrong.approve_standard_account($1,$2,$3,$4) AS approval', [gym,actor,email,name])).rows[0]?.approval as { role?: string; state?: string } | undefined;
+      if (result?.role !== 'Reception' || !['created','existing','update'].includes(String(result.state))) fail('Unexpected account registration response');
+      state = String(result.state);
+    }
+    await client.query('COMMIT');
+    return { state, role: 'Reception' as const };
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+}
+
 // Only an administrative CLI calls this. The user ID comes from online Auth
 // verification, never from a webview, request, env role claim or supplied UUID.
 // No UPDATE, DELETE, role reassignment, secret rotation or migration occurs.
@@ -30,7 +58,7 @@ export async function registerAdministrator(client: Client, verifiedUserId: stri
     if (apply) await client.query('SELECT pg_advisory_xact_lock(714339806)');
     // Confirm the online-verified subject exists in this SQL project's Auth
     // records. Read only the boolean, never emails, passwords or Auth payloads.
-    const identity = (await client.query('SELECT EXISTS(SELECT 1 FROM auth.users WHERE id=$1 AND email_confirmed_at IS NOT NULL) AS confirmed', [userId])).rows[0];
+    const identity = (await client.query("SELECT EXISTS(SELECT 1 FROM auth.users WHERE id=$1 AND lower(email)='armstrong@gmail.com' AND email_confirmed_at IS NOT NULL) AS confirmed", [userId])).rows[0];
     if (identity?.confirmed !== true) fail('Verified account must be confirmed in the runtime database project');
     const gyms = (await client.query(`SELECT id,name FROM armstrong.gyms WHERE id=$1${apply ? ' FOR UPDATE' : ''}`, [gymId])).rows;
     if (gyms.length > 1 || (gyms.length === 1 && gyms[0].name !== gymName)) fail('Existing gym differs from the approved registration');

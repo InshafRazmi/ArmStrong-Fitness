@@ -20,6 +20,7 @@ pub struct DesktopAuthStatus {
     requires_login: bool,
     configured: bool,
     authenticated: bool,
+    user_id: Option<String>,
     user_name: Option<String>,
     can_write: bool,
     role: Option<String>,
@@ -165,13 +166,13 @@ impl DesktopAuth {
         }
         self.lock(store)
     }
-    fn requires_login(&self, store: &Store) -> Result<bool> {
+    pub(super) fn account_requires_login(&self, store: &Store) -> Result<bool> {
         let saved:bool=store.conn.query_row("SELECT EXISTS(SELECT 1 FROM metadata WHERE key IN ('native_auth_required','member_sync_scope'))",[],|r|r.get(0)).map_err(db_error)?;
         Ok(saved || self.config.is_some() || self.config_error.is_some())
     }
     pub fn status(&self, store: &Store) -> Result<DesktopAuthStatus> {
         let identity = store.native_identity(false).ok();
-        let requires_login = self.requires_login(store)?;
+        let requires_login = self.account_requires_login(store)?;
         let restored = store.requires_restore_reconciliation()?;
         let reason=self.config_error.clone().unwrap_or_else(|| {
             if self.config.is_none() {
@@ -179,20 +180,23 @@ impl DesktopAuth {
             } else if identity.is_none() && restored {
                 "This restored backup needs online recovery. Sign in with the approved account on this computer to reconcile retained changes and download server history. Failed or conflicting recovery keeps the backup guarded.".into()
             } else if identity.is_none() {
-                "Sign in with the approved Administrator account. Internet access is required for sign-in".into()
+                "Sign in with an approved application account. Internet access is required for sign-in".into()
             } else { String::new() }
         });
         Ok(DesktopAuthStatus {
             requires_login,
             configured: self.config.is_some(),
             authenticated: identity.is_some(),
+            user_id: identity.as_ref().map(|(_, user)| user.clone()),
             can_write: identity.is_some()
                 && store
                     .removal_session
                     .as_ref()
                     .is_some_and(|session| session.can_write),
             user_name: identity.as_ref().map(|(name, _)| name.clone()),
-            role: identity.as_ref().map(|_| "Administrator".into()),
+            role: identity
+                .as_ref()
+                .and_then(|_| store.native_role().ok().map(String::from)),
             expires_at: identity.as_ref().and_then(|_| {
                 store
                     .removal_session
@@ -211,7 +215,7 @@ impl DesktopAuth {
             .conn
             .execute("DELETE FROM temp.native_actor", [])
             .map_err(db_error)?;
-        if !self.requires_login(store)? {
+        if !self.account_requires_login(store)? {
             return Ok(());
         }
         let (name, user) = store.native_identity(write)?;
@@ -314,9 +318,6 @@ impl DesktopAuth {
         if pending.epoch != self.epoch.load(Ordering::SeqCst) {
             return Err("Sign-in was cancelled or superseded; permissions remain locked".into());
         }
-        if !pending.verified.is_administrator() {
-            return Err("The approved Administrator account is required for this desktop".into());
-        }
         if pending.verified.valid_until() <= Utc::now() {
             return Err("Verified account session expired; sign in again".into());
         }
@@ -339,8 +340,8 @@ impl DesktopAuth {
             store.enroll_native(&pending.verified)?;
             None
         };
-        // Only the agreed Administrator can operate this desktop. Reception
-        // enrollment remains an API role, without desktop control grants.
+        // Both approved application roles can operate the desktop; each IPC
+        // separately checks whether the role may perform that operation.
         if let Err(error) = store.native_identity(false) {
             store.lock_native_session();
             return Err(error);
@@ -383,10 +384,7 @@ impl DesktopAuth {
             return Ok(None);
         };
         super::removal::current_session(&store.conn, session)?;
-        let active: bool = store.conn.query_row("SELECT EXISTS(SELECT 1 FROM users u WHERE u.id=?1 AND u.active=1 AND EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.name='Administrator' COLLATE NOCASE))", [&session.user_id], |r| r.get(0)).map_err(db_error)?;
-        if !active {
-            return Err("An active enrolled Administrator account is required".into());
-        }
+        store.native_identity(false)?;
         Ok(Some(PendingSessionRenewal {
             path: store.database_path(),
             session: session.clone(),
@@ -705,7 +703,7 @@ impl Store {
         let session = self
             .removal_session
             .as_ref()
-            .ok_or("Verified Administrator sign-in is required")?;
+            .ok_or("Verified account sign-in is required")?;
         super::removal::current_session(&self.conn, session)?;
         if session.expires_at <= Utc::now() {
             return Err("Account session expired; sign in again".into());
@@ -713,9 +711,9 @@ impl Store {
         if write && !session.can_write {
             return Err("This approved computer has read-only access".into());
         }
-        let name:Option<String>=self.conn.query_row("SELECT display_name FROM users u WHERE id=?1 AND active=1 AND EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.name='Administrator' COLLATE NOCASE)",[&session.user_id],|r|r.get(0)).optional().map_err(db_error)?;
+        let name:Option<String>=self.conn.query_row("SELECT display_name FROM users u WHERE id=?1 AND active=1 AND EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.name IN ('Administrator','Reception'))",[&session.user_id],|r|r.get(0)).optional().map_err(db_error)?;
         Ok((
-            name.ok_or("An active enrolled Administrator account is required")?,
+            name.ok_or("An active approved application account is required")?,
             session.user_id.clone(),
         ))
     }

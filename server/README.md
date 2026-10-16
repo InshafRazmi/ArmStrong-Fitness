@@ -3,13 +3,15 @@
 Fastify on Render, with Supabase PostgreSQL and Auth, serves the installed Tauri
 application. Protocol 2 synchronizes members/cards, plans/periods, attendance,
 invoices/payments/allocations/receipts/reversals, products/sales/stock,
-expenses/voids, gym profile and audit. One approved computer edits; additional
-approved computers download records. Historical user references cannot grant
-roles. See [business protocol](docs/BUSINESS_SYNC.md).
+expenses/voids, gym profile and audit. Approved Administrators can edit from their
+enrolled computers. Standard users receive restricted operational access on an
+Administrator-prepared workstation. Historical user references cannot grant
+roles. See [business protocol](docs/BUSINESS_SYNC.md) and
+[application accounts](../Client/docs/ACCOUNTS.md).
 
 ## Current verification
 
-Strict typing/provenance and 84 unit tests pass, with one sandbox subprocess
+Strict typing/provenance and 91 unit tests pass, with one sandbox subprocess
 skip. Ten real native SQLite transaction envelopes pass the shared row contract
 and request hash checks. The isolated all-module integration test passes with
 real Supabase Auth and PostgreSQL, including exact receipts/retries, ordered
@@ -17,14 +19,14 @@ read-only download, stale edits, closed-payment refusal, immutable history,
 cross-gym/secret/revocation denial and rollback. All fixtures are rolled back;
 test credentials never fall back to production.
 
-The approved Administrator/gym and migrations 1–9 are applied to production.
+The approved Administrator/gym and migrations 1–12 are applied to production.
 Existing unrelated records are preserved. Actual restricted-runtime TLS/catalog
 checks pass for business and computer-enrollment permissions. API startup
 verifies private tables, restricted grants and immutable guards before listening.
 
-The public Render health endpoint was independently reached. Updated protocol-2
-source still needs publication/deployment and live native acceptance; health
-alone does not verify the deployed revision. Windows installer/hardware
+The public Render health endpoint was independently reached. The Standard-user
+API still needs deployment and live account acceptance; verify the updated
+`accountPolicyVersion: 1` capability after deployment. Windows installer/hardware
 acceptance, general conflict review, legacy/large-data bootstrap
 and historically exposed-credential rotation remain open.
 See [current status](../Client/STATUS.md) and [delivery](../Client/docs/DELIVERY.md).
@@ -97,11 +99,11 @@ Authenticated business requests require bearer, gym/device IDs and the native
 device secret in headers; caller IDs alone cannot grant access.
 `GET /health` retains the protocol-1 compatibility response.
 `GET /v2/health` identifies the all-module deployment with protocol version 2 and
-`businessSchemaVersion: 11` for staff, attendance, removal and admission settings.
-Apply migration 9 (`20261010211757_admission_settings.sql`) before deploying this
-API version. It adds the admission-settings journal type and preserves gym scope,
-restricted grants and version/history guards. Update editing desktops together;
-older desktop builds cannot import the new settings row type.
+`businessSchemaVersion: 12` and `accountPolicyVersion: 1`. Apply migration 12
+(`20261016100913_restricted_application_accounts.sql`) before deploying this
+API version; production is already migrated. The new account policy preserves
+gym scope, restricted grants and version/history guards. Standard desktop login
+requires the updated API and a confirmed owner-approved account.
 
 Legacy member-only routes remain for older clients. After protocol-2 history
 exists, new protocol-1 writes are refused. Existing legacy cloud members require

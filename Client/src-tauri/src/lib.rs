@@ -47,6 +47,7 @@ pub use finance::{
     RenewalPayment, ReversalInput,
 };
 pub use registration::RegisterMemberInput;
+mod account_access;
 mod recovery;
 mod report_files;
 mod reports;

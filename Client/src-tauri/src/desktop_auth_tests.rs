@@ -718,13 +718,13 @@ impl Fixture {
                 |r| r.get(0),
             )
             .unwrap();
-        let mut mock=Mock([json!({"access_token":"mock-private-access","token_type":"bearer","expires_in":3600,"user":{"id":subject,"email":"admin@example.test"}}),json!({"id":subject,"email":"admin@example.test"}),json!({"protocolVersion":1,"gym":{"id":gym,"name":"Test gym"},"staff":{"id":subject,"name":"Verified Admin","role":role},"device":{"id":device,"canWrite":can_write}})].into());
+        let mut mock=Mock([json!({"access_token":"mock-private-access","token_type":"bearer","expires_in":3600,"user":{"id":subject,"email":"armstrong@gmail.com"}}),json!({"id":subject,"email":"armstrong@gmail.com"}),json!({"protocolVersion":1,"accountPolicyVersion":1,"gym":{"id":gym,"name":"Test gym"},"staff":{"id":subject,"name":"Verified Admin","role":role},"device":{"id":device,"canWrite":can_write}})].into());
         super::super::native_auth::login(
             &mut mock,
             auth.config.as_ref().unwrap(),
             &device,
             "a".repeat(64),
-            "admin@example.test",
+            "armstrong@gmail.com",
             "mock-private-password",
         )
         .unwrap()
@@ -745,7 +745,7 @@ impl Fixture {
         self.store
             .conn
             .execute(
-                "INSERT INTO users VALUES(?1,?1,'admin@example.test','Verified Admin',1,1)",
+                "INSERT INTO users VALUES(?1,?1,'armstrong@gmail.com','Verified Admin',1,1)",
                 [&user],
             )
             .unwrap();
@@ -825,7 +825,19 @@ fn native_gate_rechecks_expiry_role_activity_and_read_only_device() {
         .conn
         .execute("UPDATE roles SET name='Reception'", [])
         .unwrap();
-    assert!(auth.authorize(&mut f.store, true).is_err());
+    f.store
+        .conn
+        .execute(
+            "INSERT INTO metadata VALUES('business_initial_download_complete','1')",
+            [],
+        )
+        .unwrap();
+    assert!(auth
+        .authorize_command(&mut f.store, true, "receive_payment")
+        .is_ok());
+    assert!(auth
+        .authorize_command(&mut f.store, false, "report_summary")
+        .is_err());
 }
 #[test]
 fn logout_and_superseding_login_invalidate_pending_native_results_and_actor_context() {
@@ -958,7 +970,7 @@ fn verified_login_attributes_member_payment_receipt_and_audit_to_native_actor() 
     assert!(auth.authorize(&mut reopened, false).is_err());
 }
 #[test]
-fn cancelled_login_and_reception_do_not_bind_or_unlock_the_database() {
+fn cancelled_login_does_not_bind_and_reception_gets_only_operational_access() {
     for cancel in [true, false] {
         let mut f = Fixture::new();
         let auth = f.configured();
@@ -968,29 +980,249 @@ fn cancelled_login_and_reception_do_not_bind_or_unlock_the_database() {
         if cancel {
             auth.lock(&mut f.store).unwrap();
         }
-        assert!(auth
-            .finish(
-                &mut f.store,
-                PendingDesktopLogin {
-                    epoch,
-                    verified,
-                    restore: None,
-                    production_reset: None,
-                }
-            )
-            .is_err());
-        assert!(!auth.status(&f.store).unwrap().authenticated);
-        let bound: bool = f
-            .store
-            .conn
-            .query_row(
-                "SELECT EXISTS(SELECT 1 FROM metadata WHERE key='member_sync_scope')",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert!(!bound);
-        assert_eq!(f.store.snapshot().unwrap()["auditCount"], 0);
+        let result = auth.finish(
+            &mut f.store,
+            PendingDesktopLogin {
+                epoch,
+                verified,
+                restore: None,
+                production_reset: None,
+            },
+        );
+        if cancel {
+            assert!(result.is_err());
+            assert!(!auth.status(&f.store).unwrap().authenticated);
+            assert_eq!(f.store.snapshot().unwrap()["auditCount"], 0);
+        } else {
+            let status = result.unwrap();
+            assert!(status.authenticated && status.can_write);
+            assert_eq!(status.role.as_deref(), Some("Reception"));
+            assert!(auth
+                .authorize_command(&mut f.store, true, "receive_payment")
+                .unwrap_err()
+                .contains("initial gym synchronization"));
+            f.store
+                .conn
+                .execute(
+                    "INSERT INTO metadata VALUES('business_initial_download_complete','1')",
+                    [],
+                )
+                .unwrap();
+            for command in [
+                "register_member_with_trainer",
+                "receive_payment",
+                "receive_combined_payment",
+                "renew_membership_checkout",
+                "payment_receipt",
+                "record_nfc_attendance",
+                "allocate_payment",
+                "foundation_snapshot",
+                "synchronize_members",
+            ] {
+                auth.authorize_command(&mut f.store, true, command).unwrap();
+            }
+            let before = f.store.snapshot().unwrap();
+            for command in [
+                "report_summary",
+                "report_document",
+                "export_report",
+                "save_report_pdf",
+                "export_backup",
+                "preview_restore",
+                "restore_backup",
+                "save_plan",
+                "save_gym_profile",
+                "save_trainer",
+                "pay_staff",
+                "record_expense",
+                "complete_sale",
+                "reverse_payment",
+                "delete_member",
+                "delete_staff",
+                "register_existing_member",
+                "future_unreviewed_command",
+            ] {
+                assert!(
+                    auth.authorize_command(&mut f.store, false, command)
+                        .is_err(),
+                    "{command}"
+                );
+            }
+            assert_eq!(
+                f.store.snapshot().unwrap(),
+                before,
+                "denied IPC changes no business/audit/outbox records"
+            );
+            let _ = auth.logout(&mut f.store); // OS cleanup may be unavailable; access must still lock.
+            assert!(auth
+                .authorize_command(&mut f.store, true, "receive_payment")
+                .is_err());
+        }
+    }
+}
+
+#[test]
+fn standard_account_registers_receives_renews_and_taps_without_private_snapshot_or_duplicate_writes(
+) {
+    let mut f = Fixture::new();
+    f.store
+        .save_plan(PlanInput {
+            id: None,
+            version: None,
+            name: "Monthly".into(),
+            duration_months: 1,
+            price_minor: 300000,
+            active: true,
+        })
+        .unwrap();
+    f.store
+        .record_expense(ExpenseInput {
+            request_id: id(),
+            title: "Private operating cost".into(),
+            category: "Operations".into(),
+            amount_minor: 923456,
+            method: "Cash".into(),
+        })
+        .unwrap();
+    let auth = f.configured();
+    auth.initialize(&mut f.store).unwrap();
+    let epoch = auth.begin(&mut f.store).unwrap();
+    let verified = f.verified(&auth, "Reception");
+    auth.finish(
+        &mut f.store,
+        PendingDesktopLogin {
+            epoch,
+            verified,
+            restore: None,
+            production_reset: None,
+        },
+    )
+    .unwrap();
+    f.store
+        .conn
+        .execute(
+            "INSERT INTO metadata VALUES('business_initial_download_complete','1')",
+            [],
+        )
+        .unwrap();
+    // The server profile/plan is the Administrator's already-synchronized baseline.
+    let tx = f.store.conn.transaction().unwrap();
+    crate::business_sync::capture(&tx).unwrap();
+    tx.commit().unwrap();
+    let before = f.store.snapshot().unwrap();
+    let plan = before["plans"][0]["id"].as_str().unwrap().to_string();
+    auth.authorize_command(&mut f.store, true, "register_member_with_trainer")
+        .unwrap();
+    let registered = f
+        .store
+        .register_member_with_trainer(StaffRegisterInput {
+            member: RegisterMemberInput {
+                request_id: id(),
+                expected_admission_minor: Some(0),
+                name: "Registered by Standard user".into(),
+                phone: "0771234567".into(),
+                email: "".into(),
+                nfc_id: "STANDARD-CARD".into(),
+                plan_id: Some(plan.clone()),
+                plan_version: Some(1),
+                starts_on: Some("2026-10-01".into()),
+            },
+            trainer_id: None,
+            trainer_version: None,
+            gender: Some("Male".into()),
+        })
+        .unwrap();
+    let member = registered["memberId"]
+        .as_str()
+        .or_else(|| registered["id"].as_str())
+        .unwrap()
+        .to_string();
+    let after_register = f.store.snapshot().unwrap();
+    let invoice = after_register["invoices"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let period = after_register["periods"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let payment = CombinedPaymentInput {
+        payment: ReceivePaymentInput {
+            request_id: id(),
+            member_id: member.clone(),
+            amount_minor: 125000,
+            method: "Cash".into(),
+            invoice_id: None,
+        },
+        invoice_ids: vec![invoice.clone()],
+    };
+    auth.authorize_command(&mut f.store, true, "receive_combined_payment")
+        .unwrap();
+    let saved = f.store.receive_combined_payment(payment.clone()).unwrap();
+    assert_eq!(f.store.receive_combined_payment(payment).unwrap(), saved);
+    let renewal = RenewalCheckoutInput {
+        renewal: RenewalInput {
+            request_id: id(),
+            member_id: member,
+            plan_id: plan,
+            plan_version: 1,
+            expected_last_period_id: Some(period),
+            starts_on: "2026-11-01".into(),
+            ends_on: "2026-11-30".into(),
+        },
+        payment: Some(RenewalPayment {
+            amount_minor: 475000,
+            method: "Card".into(),
+            invoice_ids: vec![invoice],
+        }),
+    };
+    auth.authorize_command(&mut f.store, true, "renew_membership_checkout")
+        .unwrap();
+    let mut invalid = renewal.clone();
+    invalid.renewal.ends_on = "2027-11-30".into();
+    let before_invalid = f.store.snapshot().unwrap();
+    assert!(f.store.renew_membership_checkout(invalid).is_err());
+    assert_eq!(f.store.snapshot().unwrap(), before_invalid);
+    let renewed = f.store.renew_membership_checkout(renewal.clone()).unwrap();
+    assert_eq!(f.store.renew_membership_checkout(renewal).unwrap(), renewed);
+    auth.authorize_command(&mut f.store, false, "payment_receipt")
+        .unwrap();
+    let receipt = f
+        .store
+        .payment_receipt(renewed["paymentId"].as_str().unwrap().into())
+        .unwrap();
+    assert_eq!(receipt["snapshot"]["payment"]["amountMinor"], 475000);
+    auth.authorize_command(&mut f.store, true, "record_nfc_attendance")
+        .unwrap();
+    let tap = AttendanceInput {
+        request_id: id(),
+        member_or_card: "STANDARD-CARD".into(),
+        source: "NFC".into(),
+    };
+    f.store.record_nfc_attendance(tap.clone()).unwrap();
+    f.store.record_nfc_attendance(tap).unwrap();
+    let raw = f.store.snapshot().unwrap();
+    assert_eq!(raw["periods"].as_array().unwrap().len(), 2);
+    assert_eq!(raw["payments"].as_array().unwrap().len(), 2);
+    assert_eq!(raw["attendance"].as_array().unwrap().len(), 1);
+    assert_eq!(raw["financialAccounts"][0]["outstandingMinor"], 0);
+    assert_eq!(raw["financialAccounts"][0]["creditMinor"], 0);
+    let restricted = f.store.account_snapshot().unwrap();
+    assert_eq!(restricted["expenses"], json!([]));
+    assert_eq!(restricted["payments"], raw["payments"]);
+    assert_eq!(restricted["removalAuthorization"]["allowed"], false);
+    assert!(!restricted.to_string().contains("Private operating cost"));
+    if let Ok(path) = std::env::var("ARMSTRONG_STANDARD_FIXTURE_PATH") {
+        let batches: Vec<Value> = crate::operations::rows(
+            &f.store.conn,
+            "SELECT request_json FROM business_batches ORDER BY ordinal",
+        )
+        .unwrap();
+        std::fs::write(
+            path,
+            serde_json::to_vec(&json!({"batches":batches})).unwrap(),
+        )
+        .unwrap();
     }
 }
 #[test]

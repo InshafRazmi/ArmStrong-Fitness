@@ -303,6 +303,7 @@ impl Store {
         Ok(result)
     }
     pub fn renew_membership(&mut self, input: RenewalInput) -> Result<Value> {
+        let standard_dates = self.check_standard_renewal_dates(&input);
         if date(&input.ends_on)? < date(&input.starts_on)? {
             return Err("Last valid day must be on or after the start".into());
         }
@@ -313,6 +314,7 @@ impl Store {
         if let Some(previous) = replay(&tx, "renewal", &input.request_id, &input)? {
             return Ok(previous);
         }
+        standard_dates?;
         let result = renew_membership_on(&tx, &input)?;
         business_sync::capture(&tx)?;
         receipt(&tx, "renewal", &input.request_id, &input, &result)?;
@@ -320,6 +322,7 @@ impl Store {
         Ok(result)
     }
     pub fn renew_membership_checkout(&mut self, input: RenewalCheckoutInput) -> Result<Value> {
+        let standard_dates = self.check_standard_renewal_dates(&input.renewal);
         if date(&input.renewal.ends_on)? < date(&input.renewal.starts_on)? {
             return Err("Last valid day must be on or after the start".into());
         }
@@ -354,6 +357,7 @@ impl Store {
         if !active {
             return Err("Select a current member before renewing".into());
         }
+        standard_dates?;
         let mut result = renew_membership_on(&tx, &input.renewal)?;
         if let Some(payment) = &input.payment {
             // Apply money to the reviewed renewal first, then the explicitly selected older dues.

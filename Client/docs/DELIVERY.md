@@ -1,5 +1,11 @@
 # Desktop delivery
 
+Standard-user access is prepared in version 0.1.16 source. Production migration
+12 is applied and restricted-runtime checks pass. Account email/approval, updated
+Render API deployment and a verified new Windows installer remain pending.
+See [application accounts](ACCOUNTS.md); the published versions below retain
+Administrator-only desktop login.
+
 Windows version 0.1.15 is published and verified. It adds NFC attendance
 from Dashboard and every page, with saved-event confirmation above the current
 screen. The shared header has no NFC connection indicator; status stays on NFC
@@ -30,7 +36,7 @@ Profiles revoked by the approved production reset are recovered during online
 sign-in: native code preserves a validated durable backup, enrolls a fresh
 identity and replaces the old local profile atomically.
 
-Server migrations 1–11 are applied to production. The deployed protocol-2 API
+Server migrations 1–12 are applied to production. The deployed protocol-2 API
 reports `businessSchemaVersion: 12`; native SQLite uses schema 12. Upgrade all
 computers sharing the gym before creating new staff records. Current staff still
 cannot share a NIC or NFC card; permanent deletion releases those identifiers

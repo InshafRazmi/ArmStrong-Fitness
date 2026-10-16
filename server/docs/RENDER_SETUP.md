@@ -1,5 +1,23 @@
 # Render API hosting preparation
 
+## Deploy Standard-user access — 2026-10-16
+
+Production migration 12 is applied and restricted-runtime readiness passes.
+The source adds the sole-owner account policy and approved Standard operational
+writes. Deploy the updated source from `main` in the existing Render service;
+preserve its runtime credentials, CA file, root directory and build/start settings.
+Do not rerun production migrations with the service's restricted runtime login.
+
+Verify `/v2/health` returns `accountPolicyVersion: 1` with
+`businessSchemaVersion: 12`; the old health response lacks the account-policy
+capability. The chosen confirmed Standard identity still needs owner approval.
+The new Windows 0.1.16 source checks that capability during Standard enrollment;
+published 0.1.15 retains its Administrator-only desktop sign-in.
+
+Render access remains disconnected in this session. No new API deployment or
+usable Standard login is claimed yet. See the
+[account guide](../../Client/docs/ACCOUNTS.md) and current client status.
+
 ## Deploy the version 0.1.12 invoice guard — 2026-10-11
 
 Windows and Arch version 0.1.12 are public. The API source commit is

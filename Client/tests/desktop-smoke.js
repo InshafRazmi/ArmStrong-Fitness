@@ -482,7 +482,7 @@
           await sleep(50);
         }
         assert(afterBusy.attendance.length+afterBusy.staffAttendance.length===savedCount+2,'busy member and staff scans save exactly once');
-        authOverride = {...originalAuth,requiresLogin:true,configured:true,authenticated:true,canWrite:false};
+        authOverride = {...originalAuth,requiresLogin:true,configured:true,authenticated:true,canWrite:false,role:'Administrator'};
         await click('Refresh'); await until(()=>document.querySelector('.profile small')?.textContent==='Administrator · Sign out','updated account status rendered');
         const beforeLocked = recorded.length;
         tap('TEST-CARD'); await sleep(650);
@@ -493,6 +493,56 @@
         assert(recorded.length===beforeLocked,'signed-out UI cannot submit NFC attendance');
         console.log('ARMSTRONG_UI_SMOKE: real SQLite NFC attendance on all ten pages, focus, capture/test priority, unknown cards, busy navigation and access cleanup verified; hardware snapshots are simulated');
       } finally { window.__TAURI__ = originalTauri; }
+    }
+    if (restarted) {
+      await window.__TAURI__.core.invoke('smoke_standard_account',{enabled:true});
+      await until(()=>document.querySelector('.profile small')?.textContent==='Standard user · Sign out','real native Standard account rendered');
+      await click('Dashboard');
+      assert(!document.querySelector('.income-card') && !document.body.innerText.includes('Today’s Income') && !document.body.innerText.includes('Rs.'),'Standard Dashboard has no currency or money analytics');
+      const restrictedNav=[...document.querySelectorAll('.sidebar nav button')].map(node=>node.textContent.trim());
+      assert(JSON.stringify(restrictedNav)===JSON.stringify(['Dashboard','Members','NFC Attendance','Payments','Settings']),'native Standard account has operational navigation');
+      const standardBefore=await state();
+      assert(!standardBefore.expenses.length && !standardBefore.products.length && !standardBefore.sales.length && !standardBefore.staffPayouts.length,'native IPC excludes private financial snapshots');
+      const deniedCalls = [
+        ['export_backup',{}],['report_summary',{range:{}}],['report_document',{kind:'Income report',range:{}}],
+        ['save_gym_profile',{input:{...standardBefore.profile}}],
+        ['save_plan',{input:{id:standardBefore.plans[0].id,version:standardBefore.plans[0].version,name:'Forbidden edit',durationMonths:1,priceMinor:1,active:true}}],
+        ['reverse_payment',{input:{requestId:crypto.randomUUID(),paymentId:standardBefore.payments[0].id,reason:'Forbidden reversal'}}],
+        ['record_expense',{input:{requestId:crypto.randomUUID(),title:'Forbidden cost',category:'Operations',amountMinor:100,method:'Cash'}}],
+        ['pay_staff',{input:{requestId:crypto.randomUUID(),trainerId:standardBefore.trainers[0].id,trainerVersion:standardBefore.trainers[0].version,salaryMonth:'2026-10',includeSalary:false,expectedSalaryMinor:0,expectedTrainingMinor:0,allocationIds:[],method:'Cash'}}],
+      ];
+      for(const [command,args] of deniedCalls) {
+        const denied=await window.__TAURI__.core.invoke(command,args).then(()=>false,error=>String(error).includes('Administrator'));
+        assert(denied,'Standard valid direct IPC denied by authorization: '+command);
+      }
+      assert(JSON.stringify(await state())===JSON.stringify(standardBefore),'denied IPC preserves all exposed records');
+      await click('Members');await click('Add member');
+      await field('Full name','Standard registration acceptance');await field('Gender','Male');await field('Phone','0771112222');await field('NFC','STANDARD-UI-CARD');await click('Save member');
+      await until(closed,'Standard member registered');
+      let standardSaved=await state();
+      const member=standardSaved.members.find(row=>row.name==='Standard registration acceptance');
+      assert(member && standardSaved.members.length===standardBefore.members.length+1,'Standard adds one member in SQLite');
+      await click('Payments');
+      assert(!button('New invoice') && !button('Training invoice') && !button('Reverse'),'Standard payment screen excludes administrative actions');
+      await click('Receive payment');await field('Member',member.id);await field('Amount','100.25');await click('Save payment');await until(closed,'Standard payment saved');
+      standardSaved=await state();
+      const payment=standardSaved.payments.find(row=>row.memberId===member.id);
+      assert(payment?.amountMinor===10025,'Standard collection preserves exact minor units');
+      const receipt=await window.__TAURI__.core.invoke('payment_receipt',{paymentId:payment.id});
+      assert(receipt.snapshot.payment.actor.includes('Standard acceptance'),'Standard receipt retains authenticated actor');
+      if (document.querySelector('.finance-receipt')) await closeModal();
+      await click('Renew membership');await field('Member',member.id);
+      const end=[...document.querySelectorAll('.modal-form label')].find(label=>label.textContent.includes('Last valid day'))?.querySelector('input');
+      assert(end?.readOnly,'Standard renewal retains the plan duration');
+      await click('Renew only — pay later');await until(closed,'Standard renewal saved');
+      const renewed=await state();
+      assert(renewed.periods.filter(row=>row.memberId===member.id).length===2,'Standard renewal adds one period');
+      await window.__TAURI__.core.invoke('record_nfc_attendance',{input:{requestId:crypto.randomUUID(),memberOrCard:'STANDARD-UI-CARD',source:'NFC'}});
+      assert((await state()).attendance.some(row=>row.memberId===member.id),'Standard NFC command saves real attendance');
+      await click('Settings');
+      assert(!button('Gym profile') && !button('Users & roles') && !button('Backup & restore'),'Standard settings restrict administration');
+      console.log('ARMSTRONG_UI_SMOKE: real native Standard role, hidden money/private snapshots, member registration, payment actor/receipt, renewal, NFC and direct IPC denials verified; Auth grant is an isolated test fixture');
+      await window.__TAURI__.core.invoke('smoke_standard_account',{enabled:false});
     }
     assert(errors.length === 0, `no uncaught render/storage errors: ${errors.join('; ')}`);
     Storage.prototype.getItem = originalGet; Storage.prototype.setItem = originalSet;

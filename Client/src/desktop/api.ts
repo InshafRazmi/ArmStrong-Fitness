@@ -65,7 +65,7 @@ export interface MemberTablePreferences { version: 1; columns: string[] }
 export const memberTablePreferences = () => invoke<MemberTablePreferences>('member_table_preferences')
 export const saveMemberTablePreferences = (preferences: MemberTablePreferences) => invoke<MemberTablePreferences>('save_member_table_preferences', { preferences })
 export interface DeviceApproval { deviceId: string; sqlitePath: string; secretSha256: string }
-export interface DesktopAuthStatus { requiresLogin: boolean; configured: boolean; authenticated: boolean; canWrite: boolean; userName: string | null; role: string | null; expiresAt: string | null; offlineUntil?: string | null; offline?: boolean; reason: string }
+export interface DesktopAuthStatus { requiresLogin: boolean; configured: boolean; authenticated: boolean; userId?: string | null; canWrite: boolean; userName: string | null; role: string | null; expiresAt: string | null; offlineUntil?: string | null; offline?: boolean; reason: string }
 export interface ReportRange { fromOn?: string | null; toOn?: string | null }
 export interface ReportSummary { fromOn: string | null; toOn: string | null; incomeMinor: number; expenseMinor: number; netMinor: number; inventoryValueMinor: number; attendanceCount: number; membershipPeriodCount: number; auditCount: number; lowStockCount: number }
 export interface BackupEnvelope { format: 'armstrong-sqlite-backup'; formatVersion: number; schemaVersion: number; createdAt: string; sha256: string; data: number[] }

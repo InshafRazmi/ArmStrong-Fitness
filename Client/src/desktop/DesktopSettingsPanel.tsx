@@ -1,3 +1,4 @@
+import { settingAllowed } from '../utils/accountAccess'
 import { useEffect, useRef, useState } from 'react'
 import { Modal } from '../components/ui/Modal'
 import { useGym } from '../context/GymContext'
@@ -225,9 +226,10 @@ export function DesktopSettingsPanel({ tab }: { tab: string }) {
   useEffect(() => {
     if (tab === 'Application updates' && !updateStatus && !updateError) void checkForUpdates()
   }, [tab])
+  if (!settingAllowed(tab,desktop?.authStatus)) return <p>This setting requires Administrator access.</p>
   if (tab === 'Gym profile') return <GymProfile/>
   if (tab === 'Backup & restore') return <BackupActions/>
-  if (tab === 'Users & roles') return <><p>{desktop?.authStatus?.requiresLogin ? 'First sign-in verifies the Administrator account and computer online. After verification, Continue offline uses this computer’s unlocked OS account for up to seven days. Signing out removes offline access. Permissions are checked whenever you use the app.' : 'Authentication is not configured. This local test operator has unrestricted access. Use test records only. Demo accounts are not enrolled users.'}</p>{desktop?.authStatus?.offlineUntil && <p>Offline access until {new Date(desktop.authStatus.offlineUntil).toLocaleString()}.</p>}{desktop?.snapshot?.users.length ? desktop.snapshot.users.map(user => <div className="setting-line" key={user.id}><div><b>{user.name}</b><small>{user.roles.join(', ') || 'No roles'}</small></div><span>{user.active ? 'Active' : 'Inactive'}</span></div>) : <p>No users have been enrolled.</p>}</>
+  if (tab === 'Users & roles') return <><p>{desktop?.authStatus?.requiresLogin ? 'Sign-in verifies each approved account and computer online. armstrong@gmail.com is the sole Administrator; other accounts are Standard users. After verification, Continue offline uses this computer’s unlocked OS account for up to seven days. Signing out removes offline access. Permissions are checked whenever you use the app.' : 'Authentication is not configured. This local test operator has unrestricted access. Use test records only. Demo accounts are not enrolled users.'}</p>{desktop?.authStatus?.offlineUntil && <p>Offline access until {new Date(desktop.authStatus.offlineUntil).toLocaleString()}.</p>}{desktop?.snapshot?.users.length ? desktop.snapshot.users.map(user => <div className="setting-line" key={user.id}><div><b>{user.name}</b><small>{user.roles.map(role=>role==='Reception'?'Standard user':role).join(', ') || 'No roles'}</small></div><span>{user.active ? 'Active' : 'Inactive'}</span></div>) : <p>No users have been enrolled.</p>}</>
   if (tab === 'NFC reader') return <NfcReaderPanel/>
   if (tab === 'Receipt printing') return <><p>Open a saved payment in Payments to preview or reprint its receipt. Print opens the webview system print dialog; Windows dialog and physical printer acceptance remain unverified. Direct printer selection is not implemented.</p><div className="setting-line"><div><b>Paper size</b><small>80 mm receipt layout; select the printer in the print dialog</small></div><span>Unverified</span></div></>
   if (tab === 'Server synchronization') return desktop?.snapshot?.businessSync ? <BusinessSyncPanel/> : <MemberSyncPanel/>

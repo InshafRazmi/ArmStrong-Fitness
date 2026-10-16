@@ -1,5 +1,82 @@
 # Status — 2026-10-16
 
+## Current rollout: Standard-user production policy applied; account/API activation pending
+
+The owner authorized finishing Standard-user access first. Production migration
+12 is now applied through the checksummed runner over verified database TLS.
+The confirmed ArmStrong owner remains Administrator. Restricted API startup
+readiness passes; runtime may look up an approved role but cannot approve
+accounts or read the private policy table. Anonymous/Auth roles cannot execute
+the privileged account functions. Before/after counts remain 950 business rows,
+162 operations, 162 journal entries and 12 device registrations.
+
+Fresh checks pass: browser build; all UI/26-adapter/NFC/seven-PDF checks; server
+typecheck and 91 unit tests (one skipped); 259 packaged-auth/core native tests
+(three ignored); native Standard-operation contract; isolated PostgreSQL/Fastify
+account integration with every fixture rolled back; and real Linux webview /
+separate-process restart acceptance. Fixed the stale rendered-login assertion
+to expect Account email. The final packaged-only frontend and normal authenticated
+native build pass. Production security advisors report private-table no-policy
+information, including the intentionally private account policy, and existing
+project warnings; their settings and unrelated functions were not changed.
+
+Prepared version 0.1.16 for a new Windows installer. Windows CI now generates
+and verifies the Standard-user native transaction fixture. The updated API's
+public `/v2/health` advertises `accountPolicyVersion: 1` so rollout can be checked
+without accessing account/business data. The published 0.1.15 remains unchanged.
+
+The requested Standard-account email and Render connection are pending. No new
+Auth account or account approval has been created, and the updated Render API is
+not yet deployed. A Standard login intentionally fails against the old API.
+Do not describe the account as usable until the chosen confirmed identity is
+approved, the new API is deployed, and the new installer is verified/installed.
+Physical Windows, reader/card, sound and printer checks remain separate.
+
+## Current update: restricted application accounts implemented and verified in source
+
+Implemented the approved Standard-user access alongside the sole ArmStrong
+Administrator, `armstrong@gmail.com`. Standard users can add/edit members,
+receive payments/receipts, allocate saved credit, renew and record attendance.
+Financial dashboard cards/charts and private navigation are omitted. Native IPC
+uses a closed command list, hides private snapshot fields and blocks reports,
+backups, payroll, prices, reversals and destructive actions. The API checks the
+allowed transaction effects and trusted actor email; role authority comes from
+confirmed Auth identity and a private per-gym policy, not user metadata.
+Other gyms retain their existing policy. Employee profiles are independent.
+
+Standard logins require an updated server and an Administrator-approved
+workstation; new-computer data download precedes writes. Offline grants bind
+their verified role and clear access after mismatched roles/owner email. UI data
+is cleared when account/role changes. Owner-side account review/approval commands
+are added without exposing role assignment to API clients. See
+[account access](docs/ACCOUNTS.md) for permissions, approval and deployment.
+
+Final checks pass: browser/packaged frontend builds, the UI/26-adapter/NFC/seven-PDF
+suite, Windows public-settings validation, server typecheck and 91 unit tests
+(one skipped), and 259 packaged-auth/core native tests (three ignored). Strict
+Clippy passes for the normal desktop/custom-protocol/packaged-auth targets.
+The real Linux webview and separate-process restart acceptance covers Standard
+registration, partial collection, receipts, unpaid renewal, NFC attendance,
+restricted navigation and direct unauthorized native commands. Native-to-API
+contract checks also pass for saved registration/payment/renewal/NFC batches.
+The isolated PostgreSQL/Fastify suite passes actual policy, approval, computer,
+first-login identity, native transaction, denial, retry and unrelated-gym checks;
+Auth is mocked and every schema/Auth/business fixture is rolled back. The final
+normal packaged-auth executable builds, contains the configured public API and
+excludes inspected sample/smoke/test-login hooks. Isolated security advisors
+report the existing private-table RLS/no-policy information and existing leaked
+password-protection warning; no advisor settings were changed. Physical Windows,
+reader/card, audible speaker and printer acceptance are not claimed.
+
+No production migration, Auth account creation, backend deployment or installer
+publication has occurred for this feature. Render is not connected/authenticated
+in this session; the connection suggestion and additional account email are
+pending. Next: connect deployment access, deploy migration 12 and the updated
+API, approve the chosen confirmed identity, and build/install a new Windows
+release. Published 0.1.15 and its tag remain
+unchanged. Keep complete SQLite/sync history protected by the workstation's OS
+account; this change does not introduce separate encrypted per-user databases.
+
 ## Current update: Windows 0.1.15 published and verified
 
 [Windows 0.1.15](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.15)

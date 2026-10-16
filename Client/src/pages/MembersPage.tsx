@@ -16,6 +16,7 @@ import { displayDate, money } from "../utils/format";
 import { colomboToday, membershipEndDate } from '../utils/membership';
 import { filterMembers, type SortDirection } from '../utils/reception';
 import { useNfcReader } from '../desktop/useNfcReader';
+import { administratorAccess } from '../utils/accountAccess';
 
 const blank = {
        name: "",
@@ -198,7 +199,7 @@ export function MembersPage() {
                      {desktop && !desktop.snapshot!.removalAuthorization.allowed && <p className="form-note">{desktop.snapshot!.removalAuthorization.reason}</p>}
                      <div className="toolbar">
                             <button className="secondary" disabled={columnsLoading} onClick={() => setShowColumns(true)}>Columns</button>
-                            {desktop && <button className="secondary" disabled={!desktop.snapshot!.removalAuthorization.allowed} onClick={() => setAddingExisting(true)}>Add existing member</button>}
+                            {desktop && administratorAccess(desktop.authStatus) && <button className="secondary" disabled={!desktop.snapshot!.removalAuthorization.allowed} onClick={() => setAddingExisting(true)}>Add existing member</button>}
                             {desktop && desktop.snapshot!.members.some(member => !member.active) && <button className="secondary" onClick={() => setShowHistory(!showHistory)}>{showHistory ? 'Show current members' : 'Show past members'}</button>}
                             <label className="search grow">
                                    <Icon name="search" size={17} />
@@ -219,7 +220,7 @@ export function MembersPage() {
                             <button className="secondary compact" onClick={() => {setQ('');setStatusFilter('');setPlanFilter('');setBalanceFilter('');setSort('name');setDirection('asc')}}>Reset filters</button>
                             <span className="filter-count" role="status">{rows.length} of {memberRows.length} members</span>
                      </div>
-                     <MemberTable rows={rows} columns={columns} snapshot={desktop?.snapshot ?? undefined} today={today}
+                     <MemberTable rows={rows} columns={columns} snapshot={desktop?.snapshot ?? undefined} today={today} allowRemoval={administratorAccess(desktop?.authStatus)}
                             empty={q ? 'No matching members.' : showHistory ? 'No past members.' : 'No members recorded. Add your first member.'}
                             onReceive={setReceiveFor} onQuickLook={setQuickLookId} onEdit={openEdit} onHistory={setPeriodMember} onDelete={setRemoval}/>
                      {removal && <MemberRemovalDialog member={removal} onClose={() => setRemoval(null)}/>}

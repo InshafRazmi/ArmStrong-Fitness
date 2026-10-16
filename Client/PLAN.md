@@ -1,5 +1,41 @@
 # Core release plan
 
+## Standard-user rollout — 2026-10-16
+
+Production migration 12 and restricted-runtime readiness are verified; business
+record/operation/journal/device counts are unchanged. Fresh native, server,
+interface, rolled-back PostgreSQL and real Linux restart acceptance pass.
+Prepare Windows 0.1.16 with the Standard-user contract added to Windows CI.
+Finish account approval after the owner identifies the email, deploy the updated
+API after Render is connected, and verify the new Windows installer. The public
+API health must include `accountPolicyVersion: 1` before Standard login acceptance.
+
+## Restricted application accounts — 2026-10-16
+
+Keep armstrong@gmail.com as the sole approved Administrator. Other approved
+application accounts use the existing Reception protocol role, displayed as
+Standard user; employee profiles remain independent. Allow member registration/
+profile work, NFC/manual attendance, receiving payments/receipts, saved-credit
+allocation and membership renewal. Hide financial dashboard cards/charts and
+block financial reports, expenses, inventory, payroll, backups, destructive
+history changes and account/role administration. Enforce permissions in native
+IPC and server transactions, preserve exact financial rules and sync identity,
+and retain restrictions across logout, renewal and offline unlock.
+
+Add controlled registration for approved non-admin Auth identities, without
+granting access to arbitrary sign-ups or trusting user-editable metadata.
+Verify both roles with native, API and rendered interface tests. Preserve
+existing data and published tags/installers. Production enrollment/deployment
+and any new installer must be reported separately from source verification.
+
+Completed in source: native command authorization and filtered snapshots,
+role-bound online/offline access, restricted screens, server transaction checks,
+private owner policy and controlled Standard-account approval. Frontend, native,
+API, real webview/restart and rolled-back PostgreSQL integration checks pass.
+Activation remains pending the account email, production deployment access,
+coordinated migration/API update and a new Windows installer. Published v0.1.15
+and production data are unchanged. See STATUS.md and docs/ACCOUNTS.md.
+
 ## Authorized Windows 0.1.15 release — 2026-10-16
 
 Build and publish the completed app-wide NFC attendance and requested header

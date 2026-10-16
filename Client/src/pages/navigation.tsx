@@ -1,4 +1,6 @@
 import type { ComponentType } from 'react'
+import { useGym } from '../context/GymContext'
+import { pageAllowed } from '../utils/accountAccess'
 import type { Page } from '../types/domain'
 import { AttendancePage } from './AttendancePage'
 import { DashboardPage } from './DashboardPage'
@@ -26,7 +28,9 @@ export const pages: { name: Page; icon: string; Screen: ComponentType<{ navigate
 ]
 
 export function PageContent({ page, navigate }: { page: Page; navigate: Navigate }) {
-  const entry = pages.find(entry => entry.name === page)
+  const { desktop } = useGym()
+  const permitted = pageAllowed(page,desktop?.authStatus) ? page : 'Dashboard'
+  const entry = pages.find(entry => entry.name === permitted)
   if (!entry) throw new Error(`Unknown navigation page: ${page}`)
   return <entry.Screen navigate={navigate}/>
 }

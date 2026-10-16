@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { settingAllowed } from "../utils/accountAccess";
 import { PageHeader } from "../components/ui/Modal";
 import { useGym } from "../context/GymContext";
 import { DesktopSettingsPanel } from "../desktop/DesktopSettingsPanel";
 export function SettingsPage() {
-       const { data, online, syncing, syncNow, restore, notify, mode } = useGym();
+       const { data, online, syncing, syncNow, restore, notify, mode, desktop } = useGym();
        const [fileRef, setFileRef] = useState<HTMLInputElement | null>(null);
-       const [tab, setTab] = useState("Gym profile");
+       const [selectedTab, setTab] = useState("Gym profile");
+       const tab = settingAllowed(selectedTab,desktop?.authStatus) ? selectedTab : "NFC reader";
        const items = [
               "Gym profile",
               "Users & roles",
@@ -14,7 +16,7 @@ export function SettingsPage() {
               "Backup & restore",
               "Server synchronization",
               "Application updates",
-       ];
+       ].filter(item => settingAllowed(item,desktop?.authStatus));
        return (
               <>
                      <PageHeader

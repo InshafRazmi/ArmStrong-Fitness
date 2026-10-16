@@ -75,6 +75,7 @@ jobs:
           ARMSTRONG_STAFF_FIXTURE_PATH: ${{ runner.temp }}/armstrong-staff-fixture.json
           ARMSTRONG_ATTENDANCE_FIXTURE_PATH: ${{ runner.temp }}/armstrong-attendance-fixture.json
           ARMSTRONG_EXISTING_MEMBER_FIXTURE_PATH: ${{ runner.temp }}/armstrong-existing-member-fixture.json
+          ARMSTRONG_STANDARD_FIXTURE_PATH: ${{ runner.temp }}/armstrong-standard-fixture.json
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
       - name: Verify Windows system HTTPS against public Auth and gym health
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib native_https::tests::real_system_https_client_reaches_public_auth_and_gym_health_without_credentials -- --ignored
@@ -85,6 +86,7 @@ jobs:
           ARMSTRONG_STAFF_FIXTURE_PATH: ${{ runner.temp }}/armstrong-staff-fixture.json
           ARMSTRONG_ATTENDANCE_FIXTURE_PATH: ${{ runner.temp }}/armstrong-attendance-fixture.json
           ARMSTRONG_EXISTING_MEMBER_FIXTURE_PATH: ${{ runner.temp }}/armstrong-existing-member-fixture.json
+          ARMSTRONG_STANDARD_FIXTURE_PATH: ${{ runner.temp }}/armstrong-standard-fixture.json
         run: |
           npm ci --include=dev --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -97,6 +99,8 @@ jobs:
           npm run test:attendance-contract
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run test:existing-member-contract
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:standard-contract
       - name: Verify the bundled login settings on Windows
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib --features packaged-auth desktop_auth::tests
       - name: Run interface checks
@@ -119,9 +123,9 @@ jobs:
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: ArmStrong Fitness ${{ inputs.release_tag || github.ref_name }}
           releaseBody: |
-            NFC attendance works on Dashboard and every other page while signed in with attendance access. Member/staff check-in or check-out confirmation appears over the current page.
-            The shared header has no NFC connection indicator. Connection details remain on NFC Attendance and in reader settings. Card linking/testing takes priority and does not record attendance.
-            Preserves existing schema-12 data, permissions, receipts, pending synchronization and manual/card-field entry. Demo controls are excluded from this installer. Physical Windows/reader/printer acceptance remains separate from automated checks.
+            Adds approved Standard-user accounts alongside the sole ArmStrong Administrator. Standard users can register/edit members, receive payments and receipts, allocate saved credit, renew memberships, and record NFC/manual attendance.
+            Financial dashboard totals/charts, reports, expenses, inventory, payroll, backups, price changes, reversals, deletion and account administration require the Administrator. Permissions are checked in native commands and API transactions and retained during offline access.
+            Requires server migration 12 and the updated API before Standard-user sign-in. The Administrator must approve the account and prepare the workstation first. Existing schema-12 data, receipts, audit and synchronization history are preserved. Physical Windows/reader/printer acceptance remains separate from automated checks.
             Repository access is required for downloads while the repository is private; the anonymous updater remains unavailable until distribution access is resolved.
           releaseDraft: true
           prerelease: false

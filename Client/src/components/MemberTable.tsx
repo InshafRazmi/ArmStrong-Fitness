@@ -7,9 +7,10 @@ import { memberCreationDates } from '../utils/reception'
 import { displayDate, money } from '../utils/format'
 import { MemberActionsMenu } from './MemberActionsMenu'
 
-export function MemberTable({ rows, columns, snapshot, today, empty, onReceive, onQuickLook, onEdit, onHistory, onDelete }: {
+export function MemberTable({ rows, columns, snapshot, today, empty, onReceive, onQuickLook, onEdit, onHistory, onDelete, allowRemoval = true }: {
   rows: Member[]; columns: MemberColumnKey[]; snapshot?: Snapshot; today: string; empty: string;
   onReceive: (id:string) => void; onQuickLook: (id:string) => void; onEdit: (member:Member) => void; onHistory: (member:Member) => void; onDelete: (member:Member) => void
+  allowRemoval?: boolean
 }) {
   const visible = availableMemberColumns(!!snapshot).filter(column => columns.includes(column.key))
   const dates = snapshot ? memberCreationDates(snapshot) : new Map<string,string>()
@@ -34,7 +35,7 @@ export function MemberTable({ rows, columns, snapshot, today, empty, onReceive, 
     return <div className="member-actions">
       <button className="primary compact" aria-label="Receive payment" title="Receive payment or renew membership" disabled={!snapshot || member.active === false} onClick={() => onReceive(member.id)}>Receive</button>
       <button className="secondary compact" aria-label={`Quick look for ${member.name}`} onClick={() => onQuickLook(member.id)}>Quick look</button>
-      <MemberActionsMenu name={member.name} archived={member.active === false} onEdit={() => onEdit(member)} onHistory={snapshot ? () => onHistory(member) : undefined} onDelete={snapshot ? () => onDelete(member) : undefined}/>
+      <MemberActionsMenu name={member.name} archived={member.active === false} onEdit={() => onEdit(member)} onHistory={snapshot ? () => onHistory(member) : undefined} onDelete={snapshot && allowRemoval ? () => onDelete(member) : undefined}/>
     </div>
   }
   return <div className="card table-card members-table"><table><thead><tr>{visible.map(column => <th key={column.key} scope="col">{column.label}</th>)}</tr></thead><tbody>{rows.map(member => <tr key={member.id}>{visible.map(column => <td key={column.key} data-column={column.key}>{content(column.key,member)}</td>)}</tr>)}</tbody></table>{!rows.length && <p className="foundation-empty">{empty}</p>}</div>

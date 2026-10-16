@@ -16,6 +16,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
   const syncRunning = useRef(false)
   const renewing = useRef(false)
   const generation = useRef(0)
+  const account = useRef('')
   const notify = useCallback((message: string, tone: ToastMessage['tone'] = 'success') => {
     const id = crypto.randomUUID()
     setToasts(old => [...old, { id, message, tone }])
@@ -26,6 +27,8 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
     try {
       const auth = await api.desktopAuthStatus()
       if (request !== generation.current) return
+      const identity = `${auth.userId ?? auth.userName ?? ''}:${auth.role ?? ''}`
+      if (account.current !== identity) { setNative(null); account.current = identity }
       setAuthStatus(auth)
       if (auth.requiresLogin && !auth.authenticated) { setNative(null); setError(''); return }
       const next = await api.snapshot()
