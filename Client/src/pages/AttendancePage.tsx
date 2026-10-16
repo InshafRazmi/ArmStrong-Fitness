@@ -125,7 +125,6 @@ export function AttendancePage() {
             Hold your card near the reader to check in or out.
           </p>
           {desktop && <NfcConnectionStatus reader={nfc?.reader ?? null}/>}
-          {desktop && <p className="form-note">Card taps also record attendance on Dashboard and every other page.</p>}
           <form
             className="scan-form"
             onSubmit={(event) => {

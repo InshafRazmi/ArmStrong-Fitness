@@ -1,5 +1,14 @@
 # Core release plan
 
+## Windows 0.1.17: remove the attendance page notice — 2026-10-16
+
+Remove the requested informational sentence below the NFC reader status on
+NFC Attendance. Keep the existing app-wide card attendance and account controls.
+Build/verify a new signed Windows x64 installer as 0.1.17, preserve immutable
+prior tags and the verified Linux 0.1.16 package, and supersede the older pending
+Windows build. Run the frontend/interface/packaged checks and Windows workflow,
+then verify the installer and updater files before publication.
+
 ## Standard-user rollout — 2026-10-16
 
 `armstaff@gmail.com` is approved as Standard and the live API now advertises

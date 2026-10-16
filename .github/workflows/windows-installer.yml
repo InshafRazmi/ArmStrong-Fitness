@@ -123,6 +123,7 @@ jobs:
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: ArmStrong Fitness ${{ inputs.release_tag || github.ref_name }}
           releaseBody: |
+            Removes the informational all-page card-attendance notice from NFC Attendance. Card taps continue to record attendance from Dashboard and every page.
             Adds approved Standard-user accounts alongside the sole ArmStrong Administrator. Standard users can register/edit members, receive payments and receipts, allocate saved credit, renew memberships, and record NFC/manual attendance.
             Financial dashboard totals/charts, reports, expenses, inventory, payroll, backups, price changes, reversals, deletion and account administration require the Administrator. Permissions are checked in native commands and API transactions and retained during offline access.
             Requires server migration 12 and the updated API before Standard-user sign-in. The Administrator must approve the account and prepare the workstation first. Existing schema-12 data, receipts, audit and synchronization history are preserved. Physical Windows/reader/printer acceptance remains separate from automated checks.

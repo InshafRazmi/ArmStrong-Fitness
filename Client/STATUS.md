@@ -1,5 +1,18 @@
 # Status — 2026-10-16
 
+## Current update: attendance notice removed; Windows 0.1.17 preparation
+
+Removed the requested informational sentence below the NFC reader connection
+status on NFC Attendance. The shared NFC listener and attendance-saving behavior
+are unchanged. Standard-user access and existing business/schema data remain
+as verified above. Updated the application/lockfile/native versions to 0.1.17
+for a fresh Windows installer; the immutable 0.1.16 source tag and verified Linux
+package are preserved. Browser/packaged frontend builds, all UI/26-adapter/NFC/
+seven-PDF checks and Windows public-settings validation pass. The packaged
+JavaScript no longer contains the removed notice.
+The older Windows 0.1.16 build will be superseded by the requested new installer.
+No 0.1.17 package or installer verification is claimed yet.
+
 ## Current rollout: armstaff approved; live API capability verified; Linux requested
 
 The owner selected `armstaff@gmail.com` for the non-admin account. Its existing
