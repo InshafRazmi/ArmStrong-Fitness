@@ -20,14 +20,18 @@ native build pass. Production security advisors report private-table no-policy
 information, including the intentionally private account policy, and existing
 project warnings; their settings and unrelated functions were not changed.
 
-Prepared version 0.1.16 for a new Windows installer. Windows CI now generates
-and verifies the Standard-user native transaction fixture. The updated API's
+Pushed source commit `4605b0d274aca1a3007309c8b1da7fc47936759e` and the new
+immutable `v0.1.16` tag. The
+[signed Windows draft build](https://github.com/InshafRazmi/ArmStrong-Fitness/actions/runs/38896676867)
+is in progress; its installer is not yet verified or published. Windows CI now
+generates and verifies the Standard-user native transaction fixture. The updated API's
 public `/v2/health` advertises `accountPolicyVersion: 1` so rollout can be checked
 without accessing account/business data. The published 0.1.15 remains unchanged.
 
 The requested Standard-account email and Render connection are pending. No new
 Auth account or account approval has been created, and the updated Render API is
-not yet deployed. A Standard login intentionally fails against the old API.
+not yet deployed. A live public health check still lacks `accountPolicyVersion`.
+A Standard login intentionally fails against the old API.
 Do not describe the account as usable until the chosen confirmed identity is
 approved, the new API is deployed, and the new installer is verified/installed.
 Physical Windows, reader/card, sound and printer checks remain separate.
