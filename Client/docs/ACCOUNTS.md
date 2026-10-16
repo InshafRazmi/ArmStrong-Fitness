@@ -72,12 +72,25 @@ owner-only SQL function cannot be executed by public/Auth/API runtime roles.
 Reapproval/reactivation is explicit; unapproved or inactive registrations stay
 locked. The owner account cannot be registered as Standard through this command.
 
-The Administrator must sign in and synchronize on a computer first. A Standard
-account cannot register its own device proof, reactivate a revoked computer or
-enable a read-only computer. New installations must finish their initial gym
-download before Standard users save changes. Card UIDs never grant app access.
+Both approved accounts can sign in directly on a fresh computer with their own
+email/password. Production migration 14 removes the Administrator-first setup
+requirement. First sign-in needs internet, and initial synchronization downloads
+the existing gym records before Standard users save changes. Standard sign-in
+cannot reactivate an existing revoked device, change its possession proof or
+enable an existing read-only device. Card UIDs never grant app access.
 
 ## Deployment
+
+Production migration **14**,
+`20261016150103_approved_accounts_new_computers.sql`, is applied. Fresh-device
+SQL checks passed for both actual approved identities, with test device rows
+rolled back and existing account/device/business data unchanged. Passwords and
+roles are unchanged. Use a Standard-capable desktop app (v0.1.16 or later).
+The Windows v0.1.18 source retains the original black/amber UI; unfinished
+website changes are excluded. Actual destination password sign-in and hardware
+acceptance remain separate from SQL and automated build verification.
+
+Historical Standard-account rollout details follow.
 
 The source change requires server migration **12**,
 `20261016100913_restricted_application_accounts.sql`, and the updated API.
@@ -97,8 +110,8 @@ Windows version after the coordinated server update; published **v0.1.15** still
 has its original Administrator-only desktop login.
 
 Verify the deployed `/v2/health` includes `accountPolicyVersion: 1` and
-`businessSchemaVersion: 12`. Then sign in as Administrator and synchronize the
-workstation before switching to the approved Standard user. Test member creation,
+`businessSchemaVersion: 12`. Then sign in directly on separate fresh profiles with
+each approved account and complete synchronization. Test member creation,
 a partial collection and receipt, renewal, attendance, and denied private
 screens/commands. Existing actor-owned pending transactions must synchronize
 under their original account before switching where possible.

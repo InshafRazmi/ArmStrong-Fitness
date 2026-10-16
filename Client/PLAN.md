@@ -1,5 +1,16 @@
 # Core release plan
 
+## Windows 0.1.18 release — 2026-10-16
+
+Build and publish a verified Windows x64 installer from an isolated release
+checkout based on v0.1.17. Preserve the v0.1.16 black/amber interface, all-page NFC
+and existing data. Include production migration 14, fresh-device enrollment
+regression coverage and corrected account instructions. Exclude unfinished
+website source. Verify native/interface/API checks, Windows runner, exact
+installer payload and updater signature before publication. Preserve existing
+immutable tags/releases and the updater key. The owner subsequently authorized keeping Git current and publishing this
+release first; push only the reviewed desktop release to main and its new tag.
+
 ## Windows 0.1.17: remove the attendance page notice — 2026-10-16
 
 Remove the requested informational sentence below the NFC reader status on

@@ -1,3 +1,12 @@
+# Windows v0.1.18 account-policy update
+
+Migration 14 replaces only the private `armstrong.enroll_desktop` function so
+either existing approved role can register a fresh computer. It adds no table,
+column or relationship; existing staff/device keys, possession proofs,
+revocations, read-only flags, reset markers and business history remain intact.
+Role authorization is checked in each native/API operation. Native/business
+schema stays 12. Website schema/migrations are excluded from this release.
+
 # Armstrong database relationship and UI storage map
 
 Audit date: 2026-10-03. This file was created **before application/schema changes** from the actual code. The baseline and implementation target are distinguished below. This is a local persistence contract; it does not approve a synchronization topology, admission policy or authentication design.

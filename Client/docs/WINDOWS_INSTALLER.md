@@ -1,12 +1,25 @@
 # Windows desktop delivery
 
 Windows is the required release platform. Linux is optional for development and
-later distribution. The target user flow is install, open, sign in with the one
-Administrator account and work with the same gym data. New computers need
+later distribution. The target user flow is install, open, sign in with an
+approved Administrator or Standard account and work with the same gym data. New computers need
 internet for first sign-in and initial data download. Network outages must retain
 local changes for real synchronization after reconnect.
 
-## Current packaging milestone
+## Windows v0.1.18 release preparation
+
+This release retains the v0.1.16 black/amber desktop interface and existing
+app-wide NFC attendance. Production migration 14 allows either approved account
+to sign in directly on a fresh device with its own password; no Administrator
+sign-in is required before Standard use. Initial sign-in/download needs internet.
+Account permissions, schema-12 data and immutable history are preserved. The
+unfinished website changes are excluded. See [account access](ACCOUNTS.md).
+
+Windows checks, installer/updater verification and publication are pending for
+v0.1.18. Published v0.1.17 and earlier immutable releases remain unchanged.
+Historical packaging milestones follow.
+
+## Previous packaging milestone
 
 Version 0.1.15 is published as the latest verified Windows release. NFC attendance
 works on Dashboard and every page while signed in with attendance access; the
@@ -84,7 +97,8 @@ business/authorization and interface checks. Pull requests and manual runs uploa
 the setup executable as `ArmStrong-Fitness-Windows-x64` for seven days. Pushing
 a `v*` tag builds and uploads the signed updater installer and `latest.json`
 to a draft GitHub Release using the configured signing secret. Verify the
-installer and manifest before publishing it as latest. The workflow requests
+installer and manifest before publishing it as latest. Release builds verify and run the official prebuilt npm Tauri CLI 2.12.1;
+acceptance-only builds retain the pinned Cargo CLI. The workflow requests
 repository contents write permission for publishing and uses pinned action
 commits. It does not deploy the API. Windows installation/runtime acceptance
 remains required after the build.

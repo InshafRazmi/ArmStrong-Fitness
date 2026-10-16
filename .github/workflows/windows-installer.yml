@@ -105,7 +105,14 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib --features packaged-auth desktop_auth::tests
       - name: Run interface checks
         run: npm run test:ui
-      - name: Install the pinned Tauri builder
+      - name: Verify the pinned prebuilt Tauri release builder
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag
+        run: |
+          $builderVersion = npm exec --yes --package=@tauri-apps/cli@2.12.1 -- tauri --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($builderVersion -notmatch 'tauri-cli 2\.12\.1\b') { throw 'Unexpected Tauri builder version.' }
+      - name: Install the pinned Cargo builder for acceptance builds
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.release_tag }}
         run: cargo install tauri-cli --version 2.12.1 --locked
       - name: Build the Windows installer with embedded public settings
         if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.release_tag }}
@@ -119,15 +126,16 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: Client
-          tauriScript: cargo tauri
+          tauriScript: npx --yes --package=@tauri-apps/cli@2.12.1 tauri
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: ArmStrong Fitness ${{ inputs.release_tag || github.ref_name }}
           releaseBody: |
-            Removes the informational all-page card-attendance notice from NFC Attendance. Card taps continue to record attendance from Dashboard and every page.
-            Adds approved Standard-user accounts alongside the sole ArmStrong Administrator. Standard users can register/edit members, receive payments and receipts, allocate saved credit, renew memberships, and record NFC/manual attendance.
-            Financial dashboard totals/charts, reports, expenses, inventory, payroll, backups, price changes, reversals, deletion and account administration require the Administrator. Permissions are checked in native commands and API transactions and retained during offline access.
-            Requires server migration 12 and the updated API before Standard-user sign-in. The Administrator must approve the account and prepare the workstation first. Existing schema-12 data, receipts, audit and synchronization history are preserved. Physical Windows/reader/printer acceptance remains separate from automated checks.
-            Repository access is required for downloads while the repository is private; the anonymous updater remains unavailable until distribution access is resolved.
+            Keeps the v0.1.16 black/amber desktop interface and app-wide member/staff NFC attendance. The informational attendance notice remains removed.
+            Both approved accounts can sign in directly on a fresh desktop with their own email/password. Administrator sign-in is no longer required before the Standard user. First sign-in and the initial gym download need internet.
+            Requires the already applied production migration 14 and a Standard-capable API. Passwords and account permissions are unchanged: armstrong@gmail.com remains Administrator and armstaff@gmail.com remains Standard.
+            Preserves schema-12 members, payments, saved receipts, audit history, local data and synchronization. Unfinished website changes are excluded.
+            Automated Windows checks and installer/updater verification are separate from physical Windows installation, card-reader, speaker and printer acceptance.
+            Repository access is required for downloads while the repository is private; anonymous updates remain unavailable until distribution access is resolved.
           releaseDraft: true
           prerelease: false
           updaterJsonPreferNsis: true

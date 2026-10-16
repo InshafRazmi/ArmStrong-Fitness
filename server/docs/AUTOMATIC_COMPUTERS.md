@@ -1,5 +1,14 @@
 # Account-authorized computers
 
+Current production policy: migration 14 permits either approved Administrator or
+Standard account to register a fresh desktop with its own email/password, without
+an Administrator signing in first. It preserves the existing revoked/read-only
+device restrictions, possession proofs, reset recovery and all account roles.
+Initial native synchronization still precedes Standard saves. The migration was
+verified with rolled-back fresh-device probes for both actual approved accounts.
+No password or existing business/device/account row was changed. Historical
+rollout details below describe the earlier policy.
+
 The owner selected `armstrong@gmail.com`, gym **ArmStrong Fitness**, display name
 **ArmStrong**. The confirmed, unbanned account has been linked to that gym in the
 production private staff registry. No computer, device credential, fake writer

@@ -27,6 +27,7 @@ test('REAL Postgres / MOCK Auth: sole owner, approved Standard login, native fin
     await db.connect();await db.query('BEGIN');
     await db.query('SELECT pg_advisory_xact_lock(714339804)');
     await db.query(await readFile(new URL('../supabase/migrations/20261016100913_restricted_application_accounts.sql',import.meta.url),'utf8'));
+    await db.query(await readFile(new URL('../supabase/migrations/20261016150103_approved_accounts_new_computers.sql',import.meta.url),'utf8'));
     const previousOwner=(await db.query("SELECT id FROM auth.users WHERE lower(email)='armstrong@gmail.com'")).rows;
     const owner=previousOwner[0]?.id || randomUUID(), gym=randomUUID(), stranger=randomUUID();
     assert.equal((await db.query('SELECT count(*)::int AS n FROM armstrong.staff WHERE user_id=$1',[owner])).rows[0].n,0,'Dedicated owner fixture must have no permanent registrations');
@@ -69,8 +70,13 @@ test('REAL Postgres / MOCK Auth: sole owner, approved Standard login, native fin
       throw new ApiError(401,'authentication_required');
     });
     stage='real enrollment';
-    assert.equal((await enroll(randomUUID())).statusCode,403,'Standard users cannot register a custom device with a self-chosen proof');
-    assert.equal((await enroll(device,'owner-test-token')).statusCode,200,'Administrator enrolls the actual workstation first');
+    const freshStandard=await enroll(device);
+    assert.equal(freshStandard.statusCode,200,'An approved Standard account enrolls a fresh workstation without an Administrator sign-in');
+    assert.equal(freshStandard.json().staff.role,'Reception');
+    assert.equal(freshStandard.json().device.canWrite,true);
+    const freshOwner=await enroll(randomUUID(),'owner-test-token');
+    assert.equal(freshOwner.statusCode,200,'The approved Administrator also enrolls a fresh workstation');
+    assert.equal(freshOwner.json().staff.role,'Administrator');
     const enrolled=await enroll(device);assert.equal(enrolled.statusCode,200,enrolled.body);assert.equal(enrolled.json().staff.role,'Reception');assert.equal(enrolled.json().device.canWrite,true);
     assert.equal((await enroll(randomUUID(),'stranger-test-token')).statusCode,403);
     assert.equal((await enroll(device,'standard-test-token','b'.repeat(64))).statusCode,403);

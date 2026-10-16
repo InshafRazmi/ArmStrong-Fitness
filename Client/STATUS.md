@@ -1,5 +1,21 @@
 # Status — 2026-10-16
 
+## Windows v0.1.18 release preparation
+
+Prepared isolated release source from v0.1.17 with the original v0.1.16 native
+black/amber UI, matching application/lockfile version 0.1.18, and fresh-device
+policy migration 14/test/instructions. Website changes are excluded. Production
+migration 14 and rollback-only fresh-device checks for both actual approved
+accounts are already verified; passwords, roles and existing data are unchanged.
+Native/business schema remains 12. Browser/packaged frontend builds, interface/
+26-adapter/NFC/reception/seven-PDF checks, 258 core native tests (three ignored),
+28 packaged-auth tests, server typecheck/91 unit tests (one skipped) and seven
+native-to-API contracts pass. Windows build and verified publication are pending.
+Existing v0.1.17 is already published and remains intact. The owner authorized
+keeping Git current and publishing this Windows release before website work.
+Release CI uses the official pinned prebuilt Tauri CLI 2.12.1 (locally verified)
+to avoid recompiling the builder; acceptance-only builds retain the Cargo CLI.
+
 ## Current update: attendance notice removed; Windows 0.1.17 preparation
 
 Removed the requested informational sentence below the NFC reader connection
