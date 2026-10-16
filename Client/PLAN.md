@@ -10,6 +10,13 @@ versions, installer/update signatures, payloads and SHA-256 files before making
 the release public/latest. Preserve existing production records and release tags;
 no backend deployment or production database changes are included.
 
+Published as latest after Windows CI and local installer/signature/Linux checks.
+All ten published asset sizes and GitHub SHA-256 digests match the checked files;
+the immutable tag is preserved. Distribution remains pending an owner decision:
+the repository is private, so anonymous downloads and the configured in-app
+updater return HTTP 404. Keep visibility unchanged until the owner chooses the
+distribution setup. A new updater URL needs a rebuilt release. See STATUS.md.
+
 ## Compact member table and unified Receive — 2026-10-16
 
 Keep three row actions: Receive, Quick look and More. Put renewal inside Receive

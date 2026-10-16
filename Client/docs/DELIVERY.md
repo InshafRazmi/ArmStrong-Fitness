@@ -1,13 +1,22 @@
 # Desktop delivery
 
-Version 0.1.14 is being prepared for Windows x64 and Arch Linux x86_64.
+Version 0.1.14 is published as latest for Windows x64 and Arch Linux x86_64.
 It includes shared Receive/payment/renewal, three member-row actions, configurable
 checkbox columns, Quick look histories and receipts, dashboard income analytics,
 scrollable expiry lists, compact NFC connection status, and seven PDF reports
 with native Save As and member names in the total membership register. See the
 [reception/report guide](RECEPTION_AND_REPORTS.md). Existing paper records,
-balances, receipts and schema-12 synchronization are preserved. Publication
-follows Windows CI and signed-installer/Linux-package verification.
+balances, receipts and schema-12 synchronization are preserved. Windows CI,
+installer/updater-signature checks and Linux-package verification pass.
+
+**Download access:** the GitHub repository is currently private. Download from
+the [0.1.14 release](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.14)
+while signed into a GitHub account with repository access. Anonymous downloads
+and the configured in-app updater return HTTP 404. The owner is choosing between
+public release hosting, making the existing repository public and private manual
+installation; visibility has not been changed. A different updater URL requires
+a rebuilt desktop release.
+
 Valid Administrator sign-in automatically approves ordinary computers.
 Profiles revoked by the approved production reset are recovered during online
 sign-in: native code preserves a validated durable backup, enrolls a fresh
@@ -38,11 +47,13 @@ computer's possession proof.
 
 ## Install the release
 
-Download the Windows x64 setup executable from the release. It includes the
-WebView2 offline installer and public connection settings. Node and Rust are not
-needed on the destination computer. The signed updater is available in
-Settings → Application updates. Its signature is checked with the existing app
-public key; no Authenticode publisher certificate is configured.
+Download the Windows x64 setup executable from the release while signed into an
+authorized GitHub account. It includes the WebView2 offline installer and public
+connection settings. Node and Rust are not
+needed on the destination computer. Settings → Application updates uses the
+currently inaccessible private release endpoint. The release's updater signature
+was verified with the existing app public key; no Authenticode publisher
+certificate is configured.
 
 Windows files are also retained locally under `Client/dist-windows/v0.1.14/`,
 with `SHA256SUMS`, `latest.json`, the updater signature and `VERIFICATION.json`.
@@ -67,10 +78,11 @@ read and write from any valid enrolled computer.
 
 ## Source and deployment
 
-The immutable release tag `v0.1.14` selects the reviewed 0.1.14 source. The
-Windows workflow builds a draft release from that tag; publication follows
-installer/signature and Linux package checks. Existing release tags and packages
-remain unchanged. Build verification files record the exact source commit.
+The immutable release tag `v0.1.14` selects the reviewed 0.1.14 source at
+`16a2d2139153205a4d51b8fbdb267a1f6546e219`. The Windows workflow built from
+that tag, and the release was published after installer/signature and Linux
+package checks. Existing release tags and packages remain unchanged. Build
+verification files record the exact source commit.
 
 The deployed Render service uses root directory `server`, restricted runtime
 database credentials and verified TLS. Its build/start commands are:
@@ -118,10 +130,11 @@ acceptance step. The configured diagnostic account is outside the gym staff
 registry and is correctly refused by the live API.
 
 Installer archive/allowlist, x64/static runtime, embedded WebView2, updater
-signatures, package payloads and SHA-256 checks pass. The configured public
-updater feed and full anonymous Windows/Linux downloads match the verified
-artifacts. GitHub's public asset digests also match the checked files. The release
-includes verification reports.
+signatures, package payloads and SHA-256 checks pass. All ten published asset
+sizes and GitHub SHA-256 digests match the checked files through authenticated
+GitHub access. The release includes verification reports. Current anonymous
+downloads and the configured updater return HTTP 404 because the repository is
+private; historical public-download checks do not establish current access.
 
 Successful Administrator paper-entry form interaction, physical Windows
 installation, actual NFC reader/printer operation and complete

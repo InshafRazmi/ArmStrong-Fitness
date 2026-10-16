@@ -1,18 +1,40 @@
 # Status — 2026-10-16
 
-## Current update: authorized 0.1.14 release preparation
+## Current update: 0.1.14 published; download access pending
 
-The owner authorized Windows and Linux publication of the completed features.
-Prepared version 0.1.14 across application manifests/lockfiles and the Linux
-recipe; release notes describe the reception/member-table/dashboard/NFC/seven-PDF
-scope. Final native, packaged-auth, UI and protocol checks precede publication.
-Windows uses the existing signed GitHub Actions builder; Linux remains the
-existing Arch x86_64 package. Publication and downloadable artifacts are not yet
-claimed. Final local checks pass: 253 native tests (three existing environment
-probes ignored), all UI/seven-PDF checks, 87 server unit checks (one existing
-skip), and all six native/server business, staff, attendance and existing-member
-contract checks. Bundled font licensing is included in both package formats.
-No backend or production records change as part of this release.
+Published [version 0.1.14](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.14)
+as the latest non-draft, non-prerelease at 2026-10-16 00:36 UTC. The immutable
+source tag remains `16a2d2139153205a4d51b8fbdb267a1f6546e219`.
+The release includes the signed Windows x64 installer (226,004,266 bytes),
+Arch Linux x86_64 package (10,380,046 bytes), updater manifest/signature,
+checksums and verification/build reports. All ten published asset sizes and
+GitHub SHA-256 digests match the verified local files in
+`dist-windows/v0.1.14/` and `dist-linux/v0.1.14/`.
+
+[Windows build 38814274200](https://github.com/InshafRazmi/ArmStrong-Fitness/actions/runs/38814274200)
+passes: 247 native tests (one environment probe ignored), 27 packaged-auth tests,
+the real public HTTPS probe, 88 server unit tests, all six native/server contract
+checks, interface regressions and all seven PDF checks. Final local checks also
+pass: 253 native tests (three existing probes ignored), UI/PDF checks and native/
+server contracts. The installer updater signature verifies with the configured
+application public key; a modified installer is refused. NSIS integrity, the
+nine-file payload allowlist, x64/version/static C runtime, new native commands,
+bundled font license and exclusion of sample/smoke hooks pass. Linux archive,
+payload and checksum verification pass. No Authenticode certificate is configured.
+
+**Distribution limitation:** the repository is currently **private**. Signed-in
+GitHub users with repository access can download the release, but anonymous
+Windows/Linux downloads, the public release API and the configured in-app updater
+endpoint return HTTP 404. Publication does not resolve that access restriction.
+Repository visibility was preserved. The owner has been asked to choose public
+release hosting, making the existing repository public, or private manual
+installation. A different updater URL requires a rebuilt desktop release; no
+access decision or anonymous updater success is claimed.
+
+Physical Windows installation, NFC/card/printer operation, manual Save As Cancel
+and full outage/reconnect acceptance remain separate checks. No backend deployment
+or production database changes were made; existing release tags/assets and the
+protected production/import records are preserved.
 
 ## Current update: compact Members table and member details
 
