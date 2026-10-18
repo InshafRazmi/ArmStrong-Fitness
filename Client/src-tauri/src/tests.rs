@@ -9,6 +9,8 @@ mod member_sync_tests;
 mod reception_tests;
 #[path = "report_tests.rs"]
 mod report_tests;
+#[path = "nfc_reuse_tests.rs"]
+mod nfc_reuse_tests;
 struct Fixture {
     path: std::path::PathBuf,
     store: Store,
@@ -470,7 +472,7 @@ fn attendance_dates_duplicate_scans_and_card_history_survive_reassignment() {
     let mut tomorrow = scan;
     tomorrow.request_id = id();
     f.store
-        .attendance_at(tomorrow, now + chrono::Duration::seconds(2))
+        .attendance_at(tomorrow, now + chrono::Duration::minutes(2))
         .unwrap();
     let s = f.store.snapshot().unwrap();
     assert_eq!(s["attendance"].as_array().unwrap().len(), 2);

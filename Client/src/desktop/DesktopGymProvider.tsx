@@ -101,7 +101,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
   }
   async function commit(write: () => Promise<api.WriteOutcome | void>, message = 'Saved in SQLite. Server synchronization remains pending.') {
     const result = await write()
-    notify(result?.duplicate ? 'Duplicate scan ignored; the earlier attendance event is retained.' : message, result?.duplicate ? 'info' : 'success')
+    notify(result?.duplicate ? 'NFC already tapped' : message, result?.duplicate ? 'info' : 'success')
     await afterCommit()
   }
   const request = (id?: string) => {
@@ -151,7 +151,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
       recordStaffAttendance: input => commit(() => api.recordStaffAttendance(input), 'Staff attendance saved.'),
       recordNfcAttendance: async input => {
         const result = await api.recordNfcAttendance(input)
-        notify(result.duplicate ? 'Duplicate scan ignored.' : `${result.entity} attendance saved.`, result.duplicate ? 'info' : 'success')
+        notify(result.duplicate ? 'NFC already tapped' : `${result.entity} attendance saved.`, result.duplicate ? 'info' : 'success')
         await afterCommit()
         return result
       },

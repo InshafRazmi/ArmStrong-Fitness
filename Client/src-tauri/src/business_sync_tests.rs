@@ -1306,6 +1306,86 @@ fn paper_paid_history_opening_dues_and_double_invoice_guard_survive_another_comp
 }
 
 #[test]
+fn reused_deleted_member_card_downloads_to_another_device_without_moving_history() {
+    let subject = id();
+    let gym = id();
+    let mut writer = Fixture::new(&subject, &gym, true);
+    let (original, _) = setup_operations(&mut writer.store);
+    let history = writer.store.snapshot().unwrap();
+    let mut cloud = Mock::for_store(&writer.store, &subject, &gym);
+    let limits = || Limits {
+        pushes: 100,
+        pages: 100,
+    };
+    writer
+        .store
+        .run_business_sync(&mut cloud, Utc::now(), limits())
+        .unwrap();
+    let mut reader = Fixture::new(&subject, &gym, false);
+    let mut download = Mock::for_store(&reader.store, &subject, &gym);
+    download.changes = cloud.changes.clone();
+    reader
+        .store
+        .run_business_sync(&mut download, Utc::now(), limits())
+        .unwrap();
+    writer
+        .store
+        .delete_member(MemberRemovalInput {
+            request_id: id(),
+            member_id: original.clone(),
+            version: 1,
+        })
+        .unwrap();
+    writer
+        .store
+        .save_member(MemberInput {
+            id: None,
+            version: None,
+            name: "New shared card owner".into(),
+            phone: "0771234567".into(),
+            email: "".into(),
+            nfc_id: "CARD1".into(),
+        })
+        .unwrap();
+    writer
+        .store
+        .record_nfc_attendance(AttendanceInput {
+            request_id: id(),
+            member_or_card: "CARD1".into(),
+            source: "NFC".into(),
+        })
+        .unwrap();
+    writer
+        .store
+        .run_business_sync(&mut cloud, Utc::now(), limits())
+        .unwrap();
+    download.changes = cloud.changes;
+    reader
+        .store
+        .run_business_sync(&mut download, Utc::now(), limits())
+        .unwrap();
+    let saved = reader.store.snapshot().unwrap();
+    assert_eq!(saved["members"].as_array().unwrap().len(), 1);
+    assert_eq!(saved["members"][0]["name"], "New shared card owner");
+    assert_ne!(saved["members"][0]["id"], original);
+    assert_eq!(saved["members"][0]["nfcId"], "CARD1");
+    for key in ["payments", "invoices", "allocations", "periods"] {
+        assert_eq!(saved[key], history[key], "Shared old {key} changed");
+    }
+    assert_eq!(saved["attendance"][1], history["attendance"][0]);
+    assert_eq!(
+        saved["attendance"][0]["memberId"],
+        saved["members"][0]["id"]
+    );
+    let reopened = Store::open(&reader.path).unwrap();
+    assert_eq!(
+        reopened.snapshot().unwrap()["attendance"],
+        saved["attendance"]
+    );
+    integrity(&reopened.conn).unwrap();
+}
+
+#[test]
 fn shared_permanent_removal_preserves_billing_and_attendance_on_another_device() {
     let subject = id();
     let gym = id();

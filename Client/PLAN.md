@@ -1,5 +1,23 @@
 # Core release plan
 
+## Windows 0.1.20 NFC corrections — 2026-10-18
+
+The owner authorizes building and publishing the update. This isolated release
+starts from v0.1.18 and includes the two-minute member/staff NFC guard, the
+**NFC already tapped** notice, and schema-13 deleted-member card reuse. Current
+and archived profiles retain unique cards; permanent deletions release them.
+All historical rows and frozen synchronization envelopes stay unchanged.
+
+The matching server validator ignores permanently deleted profiles when
+reserving an NFC number. Deploy this tag's API code and upgrade all sharing
+desktops before reuse. No PostgreSQL migration is needed. Older desktop
+versions cannot open schema-13 storage. Render deployment is tracked separately
+from the signed Windows release. Unfinished website changes are excluded.
+
+Verify native migration/history/backup/retry/conflict and synchronization tests,
+server contracts, interface checks and the exact signed Windows installer before
+publishing latest. Windows hardware/runtime acceptance remains separate.
+
 ## Windows 0.1.18 release — 2026-10-16
 
 Build and publish a verified Windows x64 installer from an isolated release

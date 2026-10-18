@@ -44,7 +44,9 @@
     "test:existing-member-contract": "node --test --test-isolation=none test/existing-member-native.fixture.ts",
     "test:standard-contract": "node --test --test-isolation=none test/standard-native.fixture.ts",
     "test:integration:accounts": "node --env-file-if-exists=.env.test --test --test-isolation=none test/standard-accounts.integration.ts",
-    "test:integration:existing-members": "node --env-file-if-exists=.env.test --test --test-isolation=none test/existing-members.integration.ts"
+    "test:integration:existing-members": "node --env-file-if-exists=.env.test --test --test-isolation=none test/existing-members.integration.ts",
+    "test:member-card-reuse-contract": "node --test --test-isolation=none test/member-card-reuse-native.fixture.ts",
+    "test:integration:member-card-reuse": "node --env-file-if-exists=.env.test --test --test-isolation=none test/member-card-reuse.integration.ts"
   },
   "dependencies": {
     "@supabase/server": "^1.9.0",

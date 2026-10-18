@@ -398,6 +398,53 @@ fn lost_or_inflight_requests_cannot_be_retired_even_by_a_direct_sql_insert() {
     assert_eq!(count(&f, "member_resolved_operations"), 0);
 }
 #[test]
+fn server_card_choice_is_released_when_its_previous_local_owner_is_deleted() {
+    let (mut f, _, _) = rejected();
+    let target = first_id(&f.store, "members");
+    let mut previous = member("SERVER-CARD");
+    previous.name = "Previous card owner".into();
+    f.store.save_member(previous).unwrap();
+    let previous_id: String = f
+        .store
+        .conn
+        .query_row(
+            "SELECT id FROM members WHERE nfc_id='SERVER-CARD'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(preview(&f)["useServer"]["allowed"], false);
+    f.store
+        .delete_member(MemberRemovalInput {
+            request_id: id(),
+            member_id: previous_id.clone(),
+            version: 1,
+        })
+        .unwrap();
+    let review = preview(&f);
+    assert_eq!(review["useServer"]["allowed"], true);
+    f.store
+        .resolve_member_conflict(input(&review, ConflictChoice::UseServer))
+        .unwrap();
+    let saved = f.store.snapshot().unwrap();
+    assert_eq!(saved["members"].as_array().unwrap().len(), 1);
+    assert_eq!(saved["members"][0]["id"], target);
+    assert_eq!(saved["members"][0]["nfcId"], "SERVER-CARD");
+    assert_eq!(
+        f.store
+            .conn
+            .query_row(
+                "SELECT nfc_id FROM members WHERE id=?1",
+                [previous_id],
+                |r| r.get::<_, String>(0)
+            )
+            .unwrap(),
+        "SERVER-CARD"
+    );
+    integrity(&f.store.conn).unwrap();
+}
+
+#[test]
 fn colliding_cards_block_server_choice_and_archives_cannot_be_reactivated_or_retried_as_edits() {
     let (mut f, _, _) = rejected();
     f.store.save_member(member("SERVER-CARD")).unwrap();

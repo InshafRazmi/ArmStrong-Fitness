@@ -591,6 +591,11 @@ fn verify_file(path: &Path, version: i64) -> Result<()> {
             .execute_batch(include_str!("../migrations/012_staff_nic_reuse.sql"))
             .map_err(db_error)?;
     }
+    if version >= 13 {
+        expected
+            .execute_batch(include_str!("../migrations/013_member_card_reuse.sql"))
+            .map_err(db_error)?;
+    }
     if schema(&conn)? != schema(&expected)? {
         return Err("Backup contains an unrecognized schema, index or trigger".into());
     }

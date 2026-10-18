@@ -76,6 +76,7 @@ jobs:
           ARMSTRONG_ATTENDANCE_FIXTURE_PATH: ${{ runner.temp }}/armstrong-attendance-fixture.json
           ARMSTRONG_EXISTING_MEMBER_FIXTURE_PATH: ${{ runner.temp }}/armstrong-existing-member-fixture.json
           ARMSTRONG_STANDARD_FIXTURE_PATH: ${{ runner.temp }}/armstrong-standard-fixture.json
+          ARMSTRONG_MEMBER_CARD_REUSE_FIXTURE_PATH: ${{ runner.temp }}/armstrong-member-card-reuse-fixture.json
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
       - name: Verify Windows system HTTPS against public Auth and gym health
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib native_https::tests::real_system_https_client_reaches_public_auth_and_gym_health_without_credentials -- --ignored
@@ -87,6 +88,7 @@ jobs:
           ARMSTRONG_ATTENDANCE_FIXTURE_PATH: ${{ runner.temp }}/armstrong-attendance-fixture.json
           ARMSTRONG_EXISTING_MEMBER_FIXTURE_PATH: ${{ runner.temp }}/armstrong-existing-member-fixture.json
           ARMSTRONG_STANDARD_FIXTURE_PATH: ${{ runner.temp }}/armstrong-standard-fixture.json
+          ARMSTRONG_MEMBER_CARD_REUSE_FIXTURE_PATH: ${{ runner.temp }}/armstrong-member-card-reuse-fixture.json
         run: |
           npm ci --include=dev --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -101,6 +103,8 @@ jobs:
           npm run test:existing-member-contract
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run test:standard-contract
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:member-card-reuse-contract
       - name: Verify the bundled login settings on Windows
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib --features packaged-auth desktop_auth::tests
       - name: Run interface checks
@@ -130,16 +134,25 @@ jobs:
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: ArmStrong Fitness ${{ inputs.release_tag || github.ref_name }}
           releaseBody: |
-            Keeps the v0.1.16 black/amber desktop interface and app-wide member/staff NFC attendance. The informational attendance notice remains removed.
-            Both approved accounts can sign in directly on a fresh desktop with their own email/password. Administrator sign-in is no longer required before the Standard user. First sign-in and the initial gym download need internet.
-            Requires the already applied production migration 14 and a Standard-capable API. Passwords and account permissions are unchanged: armstrong@gmail.com remains Administrator and armstaff@gmail.com remains Standard.
-            Preserves schema-12 members, payments, saved receipts, audit history, local data and synchronization. Unfinished website changes are excluded.
-            Automated Windows checks and installer/updater verification are separate from physical Windows installation, card-reader, speaker and printer acceptance.
-            Repository access is required for downloads while the repository is private; anonymous updates remain unavailable until distribution access is resolved.
+            Adds a two-minute guard after member/staff NFC check-in or check-out. Earlier taps show NFC already tapped; ignored taps never extend the timer or create another attendance event. Manual attendance remains available.
+            Allows a deleted member's NFC card to be assigned to another member, including cards blocked by earlier deletions. Attendance, payments, receipts, audit and card history stay with the original member.
+            Upgrades native SQLite to schema 13 while preserving records and pending synchronization requests. Deploy this tag's matching API source, then upgrade every gym desktop before reusing deleted-member cards. Older desktops cannot open schema-13 storage. No PostgreSQL migration is required for card reuse.
+            Retains the v0.1.16 black/amber desktop interface, app-wide NFC attendance and direct fresh-device sign-in for both approved accounts. Unfinished website work is excluded.
+            Automated Windows checks do not replace physical Windows/card-reader acceptance. Downloads require repository access while this repository is private; anonymous in-app updates remain unavailable.
           releaseDraft: true
           prerelease: false
           updaterJsonPreferNsis: true
           args: --config src-tauri/tauri.windows.conf.json --config src-tauri/tauri.windows-updater.conf.json --target x86_64-pc-windows-msvc --features desktop,custom-protocol,packaged-auth,windows-updater --bundles nsis --ci
+      - name: Record exact Windows build identity
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARMSTRONG_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          python scripts/record-windows-build.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release upload $env:ARMSTRONG_RELEASE_TAG BUILD-INFO-WINDOWS.json --repo $env:GITHUB_REPOSITORY --clobber
       - name: Upload the installer for desktop acceptance
         if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.release_tag }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -106,7 +106,7 @@ fn review(conn: &Connection, conflict: &str, identity: &Value) -> Result<Value> 
         if server_reason.is_none() {
             let collision: bool = conn
                 .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM members WHERE nfc_id=?1 AND id<>?2)",
+                    "SELECT EXISTS(SELECT 1 FROM members m WHERE m.nfc_id=?1 AND m.id<>?2 AND NOT EXISTS(SELECT 1 FROM member_deletions d WHERE d.id=m.id))",
                     params![remote.nfc_id, member],
                     |r| r.get(0),
                 )

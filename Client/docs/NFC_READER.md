@@ -11,6 +11,23 @@ connection errors under **Settings → NFC reader**, and offers a read-only test
 Tap a card after selecting **Test reader**; its uppercase hexadecimal UID
 appears without recording attendance. Keyboard readers remain supported.
 
+## Reusing a member's card
+
+To release a card from a current member, clear the NFC card ID in **Edit member**
+and click **Save member**. The same card can then be assigned to another member.
+Permanently deleting a member also releases the card; archiving alone keeps it
+reserved. Saved attendance, payments and the original card links stay attached
+to the original member.
+
+The member-card reuse correction upgrades native SQLite to schema 13. It also
+releases cards reserved by earlier permanent deletions, without changing stored
+profiles, history or pending sync requests. Deploy the matching server validation
+and upgrade all desktops sharing the gym before reusing a deleted member's card.
+Older desktops cannot open a schema-13 database. No PostgreSQL schema change is
+required. The existing v0.1.19 installer predates this correction.
+
+## Attendance scanning
+
 In the updated app, leave **Dashboard** or any other page open and tap the card.
 The signed-in app records attendance through the existing authorized member/staff
 command, updates the current records and shows the person's name and check-in/out
@@ -20,8 +37,12 @@ permits it. Connection status is shown on **NFC Attendance** and under
 focus from forms/search.
 
 A held card has one request identity; removing and presenting it again creates a
-new identity. Navigation does not replay held cards. Native bounce suppression
-remains in effect. Link the physical UID to a member or staff profile before attendance.
+new identity. Navigation does not replay held cards. After a saved NFC check-in
+or check-out, further taps for that person within two minutes show **NFC already
+tapped** without saving another attendance event. Ignored taps do not restart the
+timer; the next tap is accepted at two minutes. The guard survives app restarts
+and midnight, and each member/staff person has their own timer.
+Link the physical UID to a member or staff profile before attendance.
 Use **Scan card** in Members, Staff or Add existing member to capture it.
 UID bytes retain their original order and leading zeroes. Existing hand-entered
 IDs are never automatically converted or reassigned.
