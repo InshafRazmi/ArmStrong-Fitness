@@ -1,12 +1,22 @@
 # Arch Linux x86_64 desktop
 
-Version 0.1.16 adds approved Standard-user accounts. `armstaff@gmail.com` is
+Version 0.1.20 includes the two-minute NFC attendance guard and deleted-member
+card reuse. Repeated member/staff taps within two minutes show **NFC already
+tapped**; manual attendance remains available. Permanently deleted members no
+longer reserve their card, while archived members still do. Historical records
+are retained. Native schema 13 upgrades existing data automatically; upgrade
+every desktop sharing the gym before reusing deleted members' cards. The live
+API advertises `memberCardReuseVersion: 1`.
+
+The approved Standard account `armstaff@gmail.com` is
 approved for member registration/editing, payments/receipts, renewals and
 NFC/manual attendance. Financial dashboard totals/charts, private modules,
 reports, backups, price changes, reversals and deletion require the Administrator.
 The sole Administrator remains `armstrong@gmail.com`. Server migration 12 is
-applied and the live API advertises `accountPolicyVersion: 1`. Sign in online as
-Administrator and synchronize the workstation before using the Standard account.
+applied and the live API advertises `accountPolicyVersion: 1`. Production
+migration 14 lets either approved account sign in on a fresh computer without
+an Administrator signing in first. Roles and private-data restrictions remain
+enforced by the server and native application.
 The account password remains the one set in Supabase Auth. See
 [application accounts](ACCOUNTS.md).
 
@@ -42,7 +52,7 @@ libraries must be kept together; this build used glibc 2.44 and WebKitGTK 4.1.
 
 ```sh
 sudo pacman -Syu
-sudo pacman -U ./armstrong-fitness-0.1.16-1-x86_64.pkg.tar.zst
+sudo pacman -U ./armstrong-fitness-0.1.20-1-x86_64.pkg.tar.zst
 armstrong-fitness
 ```
 
@@ -56,7 +66,7 @@ storage; they are not placed in process arguments, the frontend or a packaged
 env file. If credential storage is unavailable, unlock/configure it through your
 desktop session rather than replacing existing application credentials.
 
-First sign-in needs the approved Administrator account, internet and server-side
+First sign-in needs either approved account, internet and server-side
 account/gym registration. The app prepares its computer credential automatically.
 The new account-based computer approval endpoint must be deployed/enabled on the
 API; the older endpoint still needs manual computer approval. An active
@@ -70,7 +80,7 @@ payments and salary-plus-collected-fee payouts. It also includes compact login/
 dashboard layouts, staff NFC/manual attendance with its own dashboard panel,
 Male/Female member profiles and daily counts, permanent removal from both member
 lists while retaining history, and review/retry for retained sync transactions.
-Native schema 12 preserves existing records and queued transactions on upgrade.
+Native schema 13 preserves existing records and queued transactions on upgrade.
 Version 0.1.8 adds configurable admission fees, automatic membership and admission
 invoices at registration, visible dues, Receive payment and Pay salary shortcuts.
 The latest update aligns deletion confirmation checkboxes, adds Administrator

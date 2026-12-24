@@ -282,22 +282,24 @@ impl Store {
         };
         let (member_id, name, card_id, card_uid) =
             member.ok_or("Card/member is not linked to a member")?;
-        let day = business_date(now);
-        let last: Option<(String,String,String,String)> = tx.query_row("SELECT id,kind,source,occurred_at FROM attendance WHERE member_id=?1 AND business_on=?2 ORDER BY occurred_at DESC,rowid DESC LIMIT 1", params![member_id,day], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional().map_err(db_error)?;
-        if let Some((last_id, _, source, instant)) = &last {
-            let previous = DateTime::parse_from_rfc3339(instant).map_err(|e| e.to_string())?;
-            let elapsed = now.timestamp_millis() - previous.timestamp_millis();
-            if input.source == "NFC" && source == "NFC" && (0..2000).contains(&elapsed) {
-                let result = json!({"id":last_id,"duplicate":true});
-                receipt(&tx, "attendance", &input.request_id, &input, &result)?;
-                tx.commit().map_err(db_error)?;
-                return Ok(result);
+        if input.source == "NFC" {
+            // Saved NFC events anchor the guard across restarts and midnight.
+            // Ignored scans create only a receipt, so they never extend it.
+            let recent: Option<(String, String)> = tx.query_row("SELECT id,occurred_at FROM attendance WHERE member_id=?1 AND source='NFC' ORDER BY occurred_at DESC,rowid DESC LIMIT 1", [&member_id], |r| Ok((r.get(0)?,r.get(1)?))).optional().map_err(db_error)?;
+            if let Some((last_id, instant)) = recent {
+                let previous = DateTime::parse_from_rfc3339(&instant).map_err(|e| e.to_string())?;
+                let elapsed = now.timestamp_millis() - previous.timestamp_millis();
+                if (0..NFC_ATTENDANCE_COOLDOWN_MS).contains(&elapsed) {
+                    let result = json!({"id":last_id,"duplicate":true});
+                    receipt(&tx, "attendance", &input.request_id, &input, &result)?;
+                    tx.commit().map_err(db_error)?;
+                    return Ok(result);
+                }
             }
         }
-        let kind = if last
-            .as_ref()
-            .is_some_and(|(_, kind, _, _)| kind == "Check-in")
-        {
+        let day = business_date(now);
+        let last: Option<String> = tx.query_row("SELECT kind FROM attendance WHERE member_id=?1 AND business_on=?2 ORDER BY occurred_at DESC,rowid DESC LIMIT 1", params![member_id,day], |r| r.get(0)).optional().map_err(db_error)?;
+        let kind = if last.as_deref() == Some("Check-in") {
             "Check-out"
         } else {
             "Check-in"

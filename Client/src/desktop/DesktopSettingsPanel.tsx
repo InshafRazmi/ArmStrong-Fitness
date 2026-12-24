@@ -34,7 +34,7 @@ function GymProfile() {
     <label><span>Location</span><input required maxLength={254} value={form.location} onChange={event => setForm({ ...form, location: event.target.value })}/></label>
     <label><span>Phone</span><input maxLength={40} value={form.phone} onChange={event => setForm({ ...form, phone: event.target.value })}/></label>
     <label><span>Email</span><input type="email" maxLength={254} value={form.email} onChange={event => setForm({ ...form, email: event.target.value })}/></label>
-    <label><span>Admission fee (LKR)</span><input required type="number" min="0" max="1000000000" step="0.01" value={(form.admissionMinor ?? 0) / 100} onChange={event => setForm({ ...form, admissionMinor: minorUnits(Number(event.target.value)) })}/></label>
+    <label><span>Default admission fee (LKR)</span><input required type="number" min="0" max="1000000000" step="0.01" value={(form.admissionMinor ?? 0) / 100} onChange={event => setForm({ ...form, admissionMinor: minorUnits(Number(event.target.value)) })}/><small className="form-note">Prefilled for new members; you can change it during registration.</small></label>
   </div>{error && <div role="alert" className="login-error">{error}</div>}<div className="settings-actions"><button className="primary">{busy ? 'Saving…' : 'Save changes'}</button><button type="button" className="secondary" onClick={() => { setForm({ ...desktop!.snapshot!.profile }); setError('') }}>Reload values</button></div></fieldset></form></>
 }
 function BackupActions() {
@@ -109,6 +109,7 @@ function BusinessSyncPanel() {
   const { desktop, syncing, syncNow } = useGym()
   const snapshot = desktop?.snapshot
   const sync = snapshot?.businessSync
+  const serverWaiting = Boolean(sync?.serverRetryOn && Date.parse(sync.serverRetryOn) > Date.now())
   const revisionConflict = sync?.conflicts[0]?.reason.includes('business_revision_conflict') ?? false
   const [review,setReview] = useState<BusinessRetryPreview | null>(null)
   const [busy,setBusy] = useState(false)
@@ -136,6 +137,7 @@ function BusinessSyncPanel() {
   return <>
     <p>{sync?.available ? 'Changes sync automatically when online.' : 'Sign in online to synchronize gym records. Your offline changes are retained.'}</p>
     {sync?.lastError && <p role="status" className="form-note">{sync.lastError}</p>}
+    {sync?.available && sync.lastError && !sync.conflicts.length && sync.retryOn && <p role="status">Next automatic retry: {new Date(sync.retryOn).toLocaleString()}. {serverWaiting ? 'The server asked us to wait before retrying.' : 'You can retry now.'}</p>}
     {snapshot?.restoreRequiresReconciliation && <p className="form-note">This restored database requires server reconciliation before synchronization can resume.</p>}
     <div className="summary-grid"><div><small>Storage</small><strong>SQLite</strong></div><div><small>Pending operations</small><strong>{snapshot?.pending ?? 0}</strong></div><div><small>Confirmed transactions</small><strong>{sync?.acknowledged ?? 0}</strong></div><div><small>Transactions to review</small><strong>{sync?.conflicts.length ?? 0}</strong></div></div>
     {!!sync?.conflicts.length && <div role="alert" className="login-error"><p>{revisionConflict ? 'The saved transaction refers to a different server record version. Retry sends the same saved request; the affected records need reconciliation before it can succeed. Review the records and available recovery option. Local changes and history remain saved.' : 'The server refused a retained transaction. Review its reason and the affected records. Retry sends the original request after the cause of refusal has been resolved.'}</p>{sync.conflicts.map(c => <p key={c.id}>{c.reason}</p>)}<button className="secondary" disabled={busy || syncing || !sync.available || !snapshot?.removalAuthorization.allowed} onClick={() => void openReview()}>Review retained transaction</button></div>}
@@ -143,7 +145,7 @@ function BusinessSyncPanel() {
     {review && <BusinessRetryDialog preview={review} busy={busy} error={error} onClose={() => setReview(null)} onRetry={() => void retry()} onRecover={() => void recover()}/>}
     {!!sync?.recoveredInitialProfiles && <p>{sync.recoveredInitialProfiles} initial profile recovery. The original refused transaction remains retained separately from server confirmations.</p>}
     {sync?.lastSuccessOn && <p>Last server confirmation: {new Date(sync.lastSuccessOn).toLocaleString()}.</p>}
-    <button className="primary" disabled={!sync?.available || syncing} onClick={() => void syncNow()}>{syncing ? 'Synchronizing gym records…' : sync?.available ? 'Sync gym records now' : 'Sync unavailable'}</button>
+    <button className="primary" disabled={!sync?.available || syncing || serverWaiting} onClick={() => void syncNow()}>{syncing ? 'Connecting and synchronizing…' : !sync?.available ? 'Sync unavailable' : serverWaiting ? 'Waiting for server…' : sync.lastError && !sync.conflicts.length ? 'Retry sync now' : 'Sync gym records now'}</button>
   </>
 }
 function MemberSyncPanel() {

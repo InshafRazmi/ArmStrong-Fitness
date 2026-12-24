@@ -1,4 +1,399 @@
-# Status — 2026-10-16
+# Status — 2026-10-20
+
+## Dashboard finance and admission fee controls — 2026-12-25
+
+Added administrator dashboard figures for today's net profit (recorded income
+minus recorded expenses) and recorded cash balance (cash receipts less cash
+expenses). Cash balance uses all recorded transactions and has no opening-float
+or manual-cash-adjustment source in the current schema. Dashboard calculations
+use payment net values and effective expense values so reversals and voids do
+not inflate the totals. Web snapshot mapping now includes expense history for
+these calculations.
+
+New-member registration now prefills the gym's default admission fee and lets
+the operator edit the fee for that member. The chosen amount is validated and
+stored in the admission invoice; the default fee remains editable in Gym
+Profile. The native and website registration paths carry the fee override while
+retaining the stale-default check. Existing admission history is unchanged.
+
+`npm run build`, the server's `npm run typecheck`, and `cargo check --locked`
+pass. No test suite was run. A live multi-device admission-setting conflict,
+cash reconciliation against a physical drawer, and deployed website acceptance
+remain unverified.
+
+## Wake the API before synchronization — 2026-10-20
+
+Added a credential-free native `/v2/health` preflight before business sync, after
+local authorization and retry deadlines. It requires the expected service,
+protocol 2 and business schema 12. Readiness is cached for ten minutes and
+refreshed by successful business responses; failed business requests clear it.
+The API health check shares the bounded 75/10-second business timeout and
+78-second subprocess deadline. Auth timeouts, origin/TLS verification and body
+limits remain unchanged. The worker rechecks the staff session after preflight;
+health alone cannot acknowledge records or grant access. Recovery transports
+forward the same check with cancellation guards.
+
+Five focused readiness checks and two worker regression tests pass. A real
+native public readiness check passed on retry in **3.52 seconds**; its first
+connection attempt timed out at 10 seconds. A direct public API HTTPS check
+returned HTTP 200 in 4.51 seconds. The sandbox-only attempt failed DNS resolution
+and is recorded separately. No account credentials or business data were sent;
+no production sleep/cold start was forced. Health does not verify database/Auth
+availability or live staff sync. Evidence is under `dist-linux/v0.1.22/`.
+Baseline/frontend build, **279 native tests** (four probes ignored by default,
+including the public probe run separately), **26 adapter checks** and **40
+interface checks** pass. The optimized Arch Linux x86_64 0.1.22 package is built;
+source manifest, archive integrity/allowlist/ownership/permissions, exact native
+payload, runtime dependencies, packaged public Auth/native-only frontend and
+checksum verification pass.
+
+Package: `dist-linux/v0.1.22/armstrong-fitness-0.1.22-1-x86_64.pkg.tar.zst`,
+**10,408,129 bytes**. SHA-256:
+`3ac42a906b28be35995338cf41ebcbb8033e7b2fec22e161d72c604771cfb004`.
+It includes the prior local 0.1.21 sync fixes and is based on published 0.1.20
+with 312 verified source files. `SERVER-WAKEUP.patch` records only this addition;
+`SYNC-RELIABILITY.patch` records the cumulative native/UI/test changes. See
+`INSTALL.md`, `READINESS-CHECK-LINUX.json` and `VERIFICATION-LINUX.json` in the
+delivery directory. No installation, publication, server/Supabase mutation or
+live gym-data write was performed. Live staff sync, forced cold-start behavior,
+GUI/restart and physical hardware acceptance remain unverified for this binary.
+
+## Sync reliability update — 2026-10-20
+
+Implemented scoped native recovery improvements for intermittent staff/owner
+sync failures. Manual sync can bypass client backoff while retaining server
+Retry-After waits. Client exponential backoff now caps at 60 seconds instead of
+300; server-requested waits retain the existing 3,600-second bound. Business
+HTTPS uses a 75-second total/10-second connection timeout and a 78-second native
+process deadline; Auth requests retain 15/5 seconds. Retry deadlines start after
+I/O completes. Safe transport/HTTP categories replace generic business errors,
+and Settings shows the next retry and server-requested waits. Authentication,
+scope, actor, nonce, conflict review and receipt checks remain in force.
+
+The isolated local 0.1.21 source is published 0.1.20 commit
+`3cdea3d424acaa76aaf81bcd974c793206cae2ff` plus the scoped sync patch and version
+metadata. Its 312-file manifest, source patch and logs are under
+`dist-linux/v0.1.21/`. Baseline frontend build, **272 native tests** (three existing
+probes ignored), **26 adapter checks** and **40 interface checks** pass. Coverage
+includes dropped replies across restart without duplicate transactions, immediate
+manual retry, automatic retry recovery, persisted server rate limits, staff
+identity/nonce checks, conflict restrictions and redacted diagnostics. Optimized
+Linux packaging and independent archive integrity, ownership/permissions,
+allowlist, payload, runtime dependencies, public Auth, native-only frontend and
+checksum verification pass.
+
+Local package: `dist-linux/v0.1.21/armstrong-fitness-0.1.21-1-x86_64.pkg.tar.zst`,
+**10,402,425 bytes**. SHA-256:
+`3663312f6683901b195c83f211d7a5e8c5250c19a2a442be1c297b87276e509d`.
+Installation and staff acceptance steps are in `dist-linux/v0.1.21/INSTALL.md`.
+No new GUI/process-restart or physical-device acceptance was performed for this
+update; prior 0.1.20 evidence is historical and is not claimed for this binary.
+
+No app installation, publication, server/Supabase write, password reset or live
+gym-data write was performed. Staff password sign-in and sync on the affected
+computer remain live acceptance steps. The base Render configuration specifies
+Free; actual live billing was not verified. An always-on compute service removes
+the documented idle wake delay, but failures observed shortly after success mean
+cold starts have not been established as the cause of every intermittent failure.
+
+## Previous local delivery: rebuilt Linux 0.1.20 — 2026-10-20
+
+The requested latest Linux build is complete. GitHub still lists v0.1.20 as
+latest. All 312 source-manifest files were checked before rebuilding; application
+source matches published commit `3cdea3d424acaa76aaf81bcd974c793206cae2ff`.
+The prior package and delivery metadata are preserved under
+`dist-linux/v0.1.20/previous-delivery-20261019/`.
+
+Current Arch Linux x86_64 package:
+`dist-linux/v0.1.20/armstrong-fitness-0.1.20-1-x86_64.pkg.tar.zst`,
+**10,398,420 bytes**. SHA-256:
+`991b04eaac419769f09a9b75c2d8964fd12efeec0d1c362f5ec41927020d7266`.
+
+Both frontend builds, the full interface/report suite, 21 packaged-auth tests
+and two focused Standard-account tests pass (one authentication test is repeated
+in the focused run). Archive integrity, exact file allowlist, root ownership,
+file permissions, dependency resolution, public Auth settings, native-only
+frontend, absence of smoke hooks and checksum verification pass. The stripped
+native executable and every frontend file exactly match the previous verified
+0.1.20 build. `makepkg` emitted a nonfatal fakeroot warning; independent ownership,
+permissions and payload checks pass.
+
+Staff enrollment supports `accountPolicyVersion: 1`. Tests use mocked Auth and
+isolated SQLite; this rebuild does not establish live staff password sign-in on
+the affected computer. The prior identical binary's Wayland/restart acceptance
+and remaining physical hardware/keyring limits are recorded below. No install,
+publication, backend change or gym-data change was performed.
+
+## Previous local delivery: Linux 0.1.20 — 2026-10-19
+
+The requested Arch Linux x86_64 package is built from published v0.1.20 commit
+`3cdea3d424acaa76aaf81bcd974c793206cae2ff`, including both NFC corrections,
+schema 13 and packaged public Auth. Its isolated application source matches the
+release; only the packaged Linux instructions are updated. Unfinished website
+work and earlier packages are preserved.
+
+Package: `dist-linux/v0.1.20/armstrong-fitness-0.1.20-1-x86_64.pkg.tar.zst`,
+**10,398,415 bytes**. SHA-256:
+`fd26de7d5c86f6f7efac0c76516431b8303347cd5cc7022ec2d5762133ebd791`.
+The optimized build, source manifest, archive integrity/allowlist, exact stripped
+native payload, version/architecture, runtime library resolution, packaged Auth,
+native-only frontend, launcher/icon/font license and absence of smoke hooks pass.
+Native tests: **267 passed, three existing probes ignored**. All **39 interface
+check groups** pass. The real Wayland webview and second-process restart pass
+with an isolated temporary SQLite database, covering forms, NFC feedback,
+reports and backup export. X11 was unavailable on this host.
+
+Delivery includes checksums, source/build/verification metadata, logs and
+`INSTALL.md`. The host reports a missing GStreamer `autoaudiosink`; audible NFC
+feedback is unverified. Physical NFC/printer, native Save As, clean installation
+and live sign-in/keyring acceptance remain separate. This is a local Arch
+package; no Linux publication or updater-feed change was performed.
+
+## Current release: Windows 0.1.20 published and verified
+
+[Windows v0.1.20](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.20)
+is published as latest at **2026-10-18 09:37:41 UTC**. Source commit
+`3cdea3d424acaa76aaf81bcd974c793206cae2ff`, annotated tag `v0.1.20`, and remote
+`main` match the tested isolated release. The owner's explicit build/release
+request authorizes this scoped commit/tag/push/publication; unfinished website
+work remains in the original workspace and is excluded from the release.
+
+The release contains the two-minute member/staff NFC guard and schema-13
+deleted-member card reuse, including cards blocked by earlier deletions.
+Historical identities, attendance, payments, receipts, card links, audit and
+frozen synchronization envelopes are preserved. Upgrade all sharing desktops
+before reusing a deleted member's card; older versions cannot open schema 13.
+
+Installer: `dist-windows/v0.1.20/ArmStrong.Fitness_0.1.20_x64-setup.exe`,
+**226,038,257 bytes**. SHA-256:
+`da5333b65db4f007ceaf21506331a03482552fa1a964e90c48dc129e218e9941`.
+[Windows workflow 39113600559](https://github.com/InshafRazmi/ArmStrong-Fitness/actions/runs/39113600559)
+passes native business/authorization, real system HTTPS, native/API contracts,
+packaged login, interface checks and the optimized signed installer build.
+Local release-source checks pass 267 native tests (three existing probes
+ignored), 28 packaged-login tests, 92 server unit tests (one existing sandbox
+subprocess test skipped), eight native/API contracts and real rolled-back
+PostgreSQL acceptance with synthetic authorization.
+
+Independent checks pass NSIS integrity and exact nine-file payload, matching CI
+native executable/frontend hashes, x64/0.1.20 metadata, static runtime, Windows
+NFC imports, compiled NFC corrections, packaged public Auth, report-font license,
+absence of demo/smoke hooks and updater signature/feed. All **10 published asset
+sizes and SHA-256 digests** match local verified copies. Source manifest/patch,
+API source ZIP, build identity, checksums and reports accompany the installer.
+
+Live Render `/v2/health` reports **`memberCardReuseVersion: 1`**, confirming the
+required API capability is active. Deployment occurred externally; this agent
+did not operate Render or verify its deployed commit through the hosting API.
+No new PostgreSQL migration or production business-data write was performed.
+The repository remains private, so downloads require repository access and the
+anonymous in-app updater cannot retrieve it. No Authenticode certificate is
+configured; physical Windows/reader/printer acceptance remains separate.
+
+## Current correction: reuse a card after permanent member deletion
+
+The owner approves fixing the confirmed deletion/card-reuse bug. Native SQLite
+migration **13** replaces profile-wide NFC uniqueness with deletion-aware
+insert/update checks and a lookup index. Saves, legacy member import, conflict
+review and the server business-state validator ignore permanently deleted profiles when
+reserving a card. Archived-but-not-deleted profiles still reserve their card;
+active member/staff card constraints remain enforced.
+
+Previous deletions become reusable automatically on upgrade. Every profile row,
+version, archive actor, historical NFC value, card link, attendance/payment
+reference and frozen sync envelope is preserved. Deleted profiles remain
+immutable. Backup validation accepts the new schema and migrates older backups
+in isolation. No PostgreSQL schema or wire-contract change is needed.
+
+Targeted native tests pass clearing/saving, deleting then reusing, duplicate
+rejection, restart, deletion replay, schema-12 migration and both old/new backup
+restores. The cross-device native sync regression and native-envelope/server
+contract pass. Real disposable PostgreSQL accepts the exact native batches and
+retries, retains ownership/history and rejects a duplicate active card; all test
+data rolls back and the authorization scope is synthetic.
+
+Verified: frontend build; full native suite (266 passed, three existing
+environment probes ignored), followed by the final conflict-review regression
+and all 13 conflict-review tests; server typecheck and unit suite (102 passed,
+one existing sandbox-dependent subprocess test skipped); native-envelope/server
+contract and real disposable PostgreSQL integration. No physical NFC or Windows
+runtime acceptance is claimed for this source correction.
+
+This implementation milestone is now included in published v0.1.20 above.
+The earlier local v0.1.19 installer predates the card-reuse correction.
+
+## Current delivery: Windows 0.1.19 with the two-minute NFC guard
+
+The owner requests a Windows installer. An isolated build snapshot is prepared
+under `dist-windows/v0.1.19/source`, based on immutable v0.1.18 commit
+`ac3d05eb7ec4a67d5c1182c0c63c8528ef7ab30b` plus the native NFC guard, its
+tests/docs and matching 0.1.19 versions. The delivery records all source hashes
+and a checked 15-file patch from v0.1.18. Existing staged website work and prior
+releases are preserved. The release-source eight attendance/profile tests, full
+interface/NFC/reader/reception/PDF suite and packaged public settings check pass.
+
+The local Windows x64 installer is complete:
+`dist-windows/v0.1.19/ArmStrong-Fitness_0.1.19_x64-setup.exe`
+(226,086,724 bytes / 215.61 MiB). SHA-256:
+`016128fceb8b7511f17aacaae1b6402e1302bd79f76b75b0ccafa46059d2cf68`.
+
+Rust 1.98.0 / Tauri CLI 2.12.1 / cargo-xwin 0.23.1 optimized MSVC compilation
+and NSIS packaging pass. The repaired x64 SDK includes the required C-runtime
+headers, static UCRT and NFC import library. Verification passes NSIS integrity,
+the exact nine-file payload, native executable matching except for Tauri's
+required `UNK` → `NSS` bundle marker, x64/0.1.19 metadata, Windows NFC imports,
+static C runtime, both new persisted NFC-guard queries, packaged public Auth,
+the built **NFC already tapped** notice, report-font license and exact cached
+WebView2 payload. Test/demo hooks are excluded. The source manifest and provided
+patch are verified; `SHA256SUMS`, `VERIFICATION.json`, `BUILD-INFO.txt`, build log
+and reproducible build/verification scripts accompany the installer.
+
+This is a local Linux cross-build for manual installation, with the existing
+per-user app identity and embedded WebView2 offline installer. No Authenticode
+publisher certificate or updater signature is provided. Actual Windows
+installation, sign-in and physical reader acceptance remain separate. No Git
+commit/push, GitHub publication, backend deployment or production data change
+is included.
+
+## Current correction: two-minute NFC repeat-tap guard
+
+Member and staff NFC attendance now enforce a 120,000 ms guard after each saved
+NFC check-in or check-out. Earlier taps return the retained event as a duplicate
+and display **NFC already tapped**. Ignored taps never restart the timer or add
+attendance, audit or outbox events. The guard uses each person's saved NFC
+timestamps, survives app restarts and Colombo midnight, and permits other people
+to scan immediately. Manual attendance remains available during the guard; daily
+Colombo check-in/out behavior is retained. The matching website/server command
+and duplicate notice use the same rule. No schema migration is required.
+
+Verified: frontend build and full UI suite; 261 native tests passed (three
+existing environment probes ignored); server typecheck and 101 unit tests passed
+(one existing sandbox-dependent CLI test skipped). New cases cover 119,999 ms
+versus 120,000 ms, both attendance directions, ignored taps not extending the
+timer, restart, midnight and manual attendance. Both real Linux desktop process
+runs pass with isolated SQLite and simulated reader snapshots, including repeat
+messages on all ten pages, unchanged ignored-event counts, capture priority,
+queued scans and account gates. The smoke test now distinguishes accepted and
+ignored taps and waits safely while its scan button displays Saving.
+
+The normal desktop/custom-protocol/packaged-auth rebuild passes after smoke
+acceptance; its binary excludes UI smoke hooks and the packaged frontend excludes
+the browser demo. Physical reader and Windows installer acceptance are separate;
+no new installer, version bump, publication, production data write, commit or
+Git push is included. Existing unrelated staged work is preserved.
+
+## Current correction: both approved accounts can sign in on fresh desktops
+
+The owner clarified that both Administrator and Standard credentials must work
+on a fresh device without an Administrator signing in first. Migration **14**,
+`20261016150103_approved_accounts_new_computers.sql`, is committed in production.
+It changes only private desktop enrollment. Both actual approved identities
+passed fresh-device SQL probes inside a savepoint that was rolled back; no
+temporary registration remains. `armstrong@gmail.com` stays Administrator and
+`armstaff@gmail.com` stays Reception / Standard. No password was changed.
+
+Before/after account/device/business fingerprints match: 984 business records,
+183 operations, 183 journal entries and 10 existing devices. The function remains
+private to the API; anonymous/Auth execution is denied. Standard sign-in cannot
+reactivate existing revoked devices, change their possession proof or enable
+existing read-only devices. The initial native download still precedes Standard
+saves. The isolated real PostgreSQL/Fastify Standard-account suite passes direct
+fresh enrollment for both roles, permissions, transactions, denials and retries;
+Auth is mocked there and all fixture changes roll back. Actual password entry
+on a destination computer remains a user acceptance check, not claimed SQL proof.
+Post-commit readback confirms the migration checksum and unchanged approved
+roles/counts. The two focused packaged-auth Standard login/operation tests pass,
+alongside server typecheck and 95 unit tests (one skipped).
+
+Production security advisors show the existing private-table RLS/no-policy
+information and unrelated existing warnings for
+[public auto-RLS function privileges](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable)
+and [password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+Those unrelated functions/settings were not changed. No commit or Git push.
+
+## Current correction: native v0.1.16 appearance and website work
+
+Native Dashboard/Members now use the original v0.1.16 shell and KPI markup;
+the new website headings/summary strip are hidden on native. Workspace CSS is
+scoped to the browser shell, preserving native black/amber colors. Interface,
+26-adapter/NFC/reception/seven-PDF checks and browser/native frontend builds pass.
+A rebuilt isolated native preview opened; its automatic NFC demo assertion failed
+after recording one sample NFC event, so a successful native demo check is not
+claimed for this latest preview. Its window was subsequently closed. Production
+data and the existing installers were not used by the preview.
+The normal desktop/custom-protocol/packaged-auth executable was rebuilt afterward;
+its configured public API is present and the inspected sample/smoke hooks are
+absent. No new installer or version bump was produced.
+
+Live website integration is in progress locally: pinned Supabase password auth,
+server-derived approved roles, role-filtered snapshots and high-level member,
+payment, renewal and attendance commands sharing the native business journal.
+Either approved role may initialize web access at first sign-in. No demo bypass
+or seeded browser ledger is included in `build:web`. Server typecheck and 95
+unit tests pass (one skipped). The latest full isolated website integration run
+lost its database connection; browser end-to-end acceptance remains unfinished.
+Website migration 13 has **not** been applied to production and the new website
+API/Vercel deployment is not active. `dist-web/` contains the current live-client
+build; the older `dist-web.zip` and delivery description below are historical
+demo artifacts and must be rebuilt after website acceptance. No deployment,
+commit, push or installer rebuild is claimed for the website work.
+
+## Current delivery: website build for manual hosting
+
+The owner clarified website-only delivery and requested no Git push. Added
+`npm run build:web` and `npm run preview:web`; the static website builds into
+`Client/dist-web/`, separately from native output, with relative asset URLs and
+the bundled report-font license. `Client/dist-web.zip` contains 15 static files
+with `index.html` at its root (4,791,562 bytes). Build, ZIP integrity, root/index,
+font license and static-file allowlist checks pass. Hosting instructions are in
+`docs/WEBSITE_HOSTING.md`; generated website output/ZIP are Git-ignored.
+
+The actual production website bundle passes Chrome checks at all 13 widths
+listed below, along with member controls and mobile navigation/focus. No
+uncaught errors or browser-demo record changes occurred. This is the existing
+browser demo with sample/browser-local data, demo login and simulated
+synchronization. Its demo notice remains visible. Live gym Auth/data are
+native/backend capabilities and are not connected to this browser build.
+Clarification about preview versus a real hosted gym app was requested while
+preparing the current browser build. No remote deployment, commit or push was
+performed.
+
+## Current update: responsive Dashboard and Members presentation
+
+Dashboard and Members now use a scoped charcoal/amber presentation with clearer
+headings, balanced card grids, refined type/spacing and a unified member
+directory. Member summary counts derive from the existing rows. The existing
+table becomes labeled member cards on phones; search, filters, column settings,
+quick look and native member/payment actions retain their original behavior.
+These two routes use an icon rail at tablet widths and a drawer on phones with
+Escape/close controls, focus return and an inert background. The other eight
+routes retain their existing shell. No dependencies, business/schema changes,
+production data writes, version bump or installer/publication are included.
+
+Real Chrome checks pass on both routes at 320, 360, 390, 600, 601, 760, 761, 768,
+1024, 1100, 1280, 1440 and 1920 pixels with no page overflow. Checks include
+desktop chart sizing, phone member cards, mobile navigation/focus/Escape,
+search/empty state, filters/reset, quick-look tabs, column apply/reset, More
+actions and add-form fit. All eight other routes retain the original shell;
+isolated browser-demo records are unchanged and no uncaught errors occurred.
+The browser preview remains explicitly labeled demo data/simulated sync; it is
+separate from native SQLite and is not a deployed production website.
+
+Frontend/packaged builds pass. Real native webview and separate-process restart
+acceptance pass, including member/finance forms, reception controls, permission
+denials, reports, backup export and Standard-user/app-wide NFC checks. Attendance
+breakdown numbers retain their existing prominent 16px size. The native
+member-menu smoke helper now scrolls the actual row into view before opening
+its positioned menu, matching visible pointer use.
+The final interface/26-adapter/NFC/reception/seven-PDF suite and native-only
+packaged frontend checks pass. The normal authenticated executable rebuild
+passes after smoke acceptance; its configured public API is present and smoke
+hooks are absent. Final validation initially hit ENOSPC; cleared only
+generated Rust incremental, Windows-target and release build caches. Source,
+packaged release artifacts and user data are retained. All changes remain local
+at the user's request; no commit or push is part of this update.
+Windows installers and physical hardware acceptance are separate from this
+presentation change; the existing 0.1.17 release work below is preserved.
 
 ## Current update: attendance notice removed; Windows 0.1.17 preparation
 
@@ -10,7 +405,11 @@ for a fresh Windows installer; the immutable 0.1.16 source tag and verified Linu
 package are preserved. Browser/packaged frontend builds, all UI/26-adapter/NFC/
 seven-PDF checks and Windows public-settings validation pass. The packaged
 JavaScript no longer contains the removed notice.
-The older Windows 0.1.16 build will be superseded by the requested new installer.
+Committed source `5d99294aec9aaafe9eddda7f6d156f0867bea0dd` and pushed the new
+immutable `v0.1.17` tag. The
+[Windows build](https://github.com/InshafRazmi/ArmStrong-Fitness/actions/runs/38899464192)
+is running. Cancelled the superseded Windows 0.1.16 run 38896676867; the verified
+Linux 0.1.16 package and its four draft-release assets remain intact.
 No 0.1.17 package or installer verification is claimed yet.
 
 ## Current rollout: armstaff approved; live API capability verified; Linux requested

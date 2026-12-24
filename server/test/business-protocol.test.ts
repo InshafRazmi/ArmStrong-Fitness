@@ -8,6 +8,22 @@ const member = { id: memberId, name: 'Member', phone: '0771234567', email: '', n
 const plan = { id: planId, name: 'Monthly', duration_months: 1, price_minor: 600_000, active: 1, version: 1 };
 function batch(changes: unknown[]) { return { protocolVersion: 2, operationId: randomUUID(), deviceId: randomUUID(), actorSubject: null, operationIds: [], changes }; }
 const change = (table: string, after: any, before: any = null) => ({ table, id: String(after.id ?? after.payment_id ?? after.invoice_id ?? after.expense_id), before, after });
+test('member NFC remains reserved while archived and is reusable after permanent deletion', () => {
+  const actor = { id: randomUUID(), subject: randomUUID(), email: 'admin@example.invalid', display_name: 'Administrator', active: 0, version: 1 };
+  const original = { ...member, nfc_id: 'REUSE-CARD', archived_at: '2026-10-18T00:00:00Z', archived_by_user_id: actor.id };
+  const replacement = { ...member, id: randomUUID(), name: 'Replacement', nfc_id: 'REUSE-CARD' };
+  const initial = () => stateFrom([
+    { table_name: 'users', record_id: actor.id, data: actor },
+    { table_name: 'members', record_id: original.id, data: original },
+  ]);
+  assert.throws(() => applyChanges(initial(), parseBatch(batch([change('members', replacement)])).changes), /business_unique_conflict/);
+  const deletion = { id: original.id, deleted_at: '2026-10-18T00:00:00Z', actor_user_id: actor.id };
+  const state = initial();
+  applyChanges(state, parseBatch(batch([change('member_deletions', deletion), change('members', replacement)])).changes);
+  assert.deepEqual(state.get('members')!.get(original.id), original);
+  assert.deepEqual(state.get('members')!.get(replacement.id), replacement);
+  assert.throws(() => applyChanges(state, parseBatch(batch([change('members', { ...replacement, id: randomUUID() })])).changes), /business_unique_conflict/);
+});
 test('staff NIC stays reserved while inactive and is reusable only after permanent deletion', () => {
   const staff={id:randomUUID(),name:'Original staff',phone:'0771234567',nic:'900000001V',salary_minor:1000,training_fee_minor:0,active:0,version:1}
   const rejoined={...staff,id:randomUUID(),name:'New staff profile',active:1}

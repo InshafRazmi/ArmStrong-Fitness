@@ -60,7 +60,8 @@ pub use report_files::{decode_report_pdf, report_filename};
 pub use reports::ReportRange;
 pub use ui_preferences::MemberTablePreferences;
 
-const SCHEMA_VERSION: i64 = 12;
+const SCHEMA_VERSION: i64 = 13;
+const NFC_ATTENDANCE_COOLDOWN_MS: i64 = 120_000;
 type Result<T> = std::result::Result<T, String>;
 const ACTOR: &str = "local-test-operator (unauthenticated)";
 fn id() -> String {
@@ -224,6 +225,10 @@ impl Store {
             tx.execute_batch(include_str!("../migrations/012_staff_nic_reuse.sql"))
                 .map_err(db_error)?;
         }
+        if version <= 12 {
+            tx.execute_batch(include_str!("../migrations/013_member_card_reuse.sql"))
+                .map_err(db_error)?;
+        }
         integrity(&tx)?;
         tx.commit().map_err(db_error)?;
         conn.execute_batch("PRAGMA foreign_keys=ON")
@@ -369,7 +374,7 @@ fn save_member_on_date(
     let member_id = input.id.clone().unwrap_or_else(id);
     let duplicate: bool = tx
         .query_row(
-            "SELECT EXISTS(SELECT 1 FROM members WHERE nfc_id=?1 AND id<>?2)",
+            "SELECT EXISTS(SELECT 1 FROM members m WHERE m.nfc_id=?1 AND m.id<>?2 AND NOT EXISTS(SELECT 1 FROM member_deletions d WHERE d.id=m.id))",
             params![nfc, member_id],
             |r| r.get(0),
         )
@@ -507,6 +512,15 @@ fn integrity(conn: &Connection) -> Result<()> {
         if duplicate {
             return Err(
                 "Duplicate staff NIC in current profiles. Preserve storage for recovery.".into(),
+            );
+        }
+    }
+    if version >= 13 {
+        let duplicate: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM members m WHERE m.nfc_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM member_deletions d WHERE d.id=m.id) GROUP BY m.nfc_id HAVING count(*)>1)", [], |r| r.get(0)).map_err(db_error)?;
+        if duplicate {
+            return Err(
+                "Duplicate NFC card in current member profiles. Preserve storage for recovery."
+                    .into(),
             );
         }
     }

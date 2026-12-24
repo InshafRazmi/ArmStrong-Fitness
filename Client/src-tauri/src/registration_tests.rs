@@ -24,6 +24,7 @@ impl Fixture {
         let plan = &self.store.snapshot().unwrap()["plans"][0];
         RegisterMemberInput {
             expected_admission_minor: None,
+            admission_fee_minor: None,
             request_id: id(),
             name: "New member".into(),
             phone: "0771234567".into(),

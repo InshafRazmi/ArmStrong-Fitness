@@ -467,7 +467,7 @@ fn apply_change(tx: &Transaction<'_>, change: &Change) -> Result<()> {
         .unwrap_or(Value::Null);
     let collision: bool = tx
         .query_row(
-            "SELECT EXISTS(SELECT 1 FROM members WHERE nfc_id=?1 AND id<>?2)",
+            "SELECT EXISTS(SELECT 1 FROM members m WHERE m.nfc_id=?1 AND m.id<>?2 AND NOT EXISTS(SELECT 1 FROM member_deletions d WHERE d.id=m.id))",
             params![member.nfc_id, member.id],
             |r| r.get(0),
         )

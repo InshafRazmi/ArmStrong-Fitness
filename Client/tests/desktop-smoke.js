@@ -19,7 +19,16 @@
   const assert = (condition, label) => { if (!condition) throw new Error(label); };
   const closed = () => !document.querySelector('.modal-form');
   const closeModal = async () => { [...document.querySelectorAll('.modal-close')].at(-1).click(); await sleep(80); };
-  const memberAction = async text => { document.querySelector('.members-table .member-more-button').click(); await until(() => document.querySelector('.member-more-menu'),'member actions menu'); await click(text); };
+  const memberAction = async text => {
+    const trigger = document.querySelector('.members-table .member-more-button');
+    assert(trigger, 'member action trigger present');
+    // Exercise a visible row, as a pointer user would, before positioning its menu.
+    trigger.scrollIntoView({ block: 'center', inline: 'nearest' });
+    await sleep(80);
+    trigger.click();
+    await until(() => document.querySelector('.member-more-menu'), 'member actions menu');
+    await click(text);
+  };
   const checkoutMode = async text => { const control=[...document.querySelectorAll('.checkout-tabs button')].find(button=>button.textContent===text); assert(control && !control.disabled,'checkout mode '+text); control.click(); await sleep(80); };
   const errors = [];
   addEventListener('error', event => errors.push(String(event.error || event.message)));
@@ -391,6 +400,7 @@
       let reader = {state:'connected',message:'Connected test reader',readers:[{name:'Isolated PC/SC fixture',uid:null,presentationId:null,cardPresent:false,error:null}],scanCursor:10000,recentScans:[]};
       let authOverride = null, recordGate = null, readerPolls = 0;
       const recorded = [];
+      const outcomes = new Map();
       window.__TAURI__ = {...originalTauri,core:{...originalTauri.core,invoke:async (command,args) => {
         if (command === 'nfc_reader_snapshot') { readerPolls++; return reader; }
         if (command === 'desktop_auth_status' && authOverride) return authOverride;
@@ -398,6 +408,9 @@
           recorded.push(args.input);
           const gate = recordGate; recordGate = null;
           if (gate) await gate;
+          const result = await nativeInvoke(command,args);
+          outcomes.set(args.input.requestId,result);
+          return result;
         }
         return nativeInvoke(command,args);
       }}};
@@ -412,6 +425,8 @@
         await until(()=>readerPolls > 0,'shared reader polling starts');
         const beforeNfc = await state();
         let savedCount = beforeNfc.attendance.length + beforeNfc.staffAttendance.length;
+        const initialSavedCount = savedCount;
+        let ignoredCount = 0;
         for (const [index,[page]] of pages.entries()) {
           await click(page);
           if (page === 'Dashboard') {
@@ -422,14 +437,23 @@
             await sleep(80);
           }
           const presentationId = tap(index % 2 ? 'STAFF-TEST-CARD' : 'TEST-CARD');
-          await until(()=>document.querySelector('.global-nfc-feedback .nfc-success-notice'),'saved NFC confirmation on '+page);
+          await until(()=>outcomes.has(presentationId),'native NFC result on '+page);
+          const result = outcomes.get(presentationId);
+          if (result.duplicate) {
+            ignoredCount++;
+            await until(()=>document.body.innerText.includes('NFC already tapped'),'repeat-tap message on '+page);
+            assert(!document.querySelector('.global-nfc-feedback .nfc-success-notice'),'ignored tap has no saved-event confirmation on '+page);
+          } else {
+            savedCount++;
+            await until(()=>document.querySelector('.global-nfc-feedback .nfc-success-notice'),'saved NFC confirmation on '+page);
+          }
           let saved;
           for (let attempt=0;attempt<40;attempt++) {
             saved=await state();
-            if (saved.attendance.length+saved.staffAttendance.length===savedCount+1) break;
+            if (saved.attendance.length+saved.staffAttendance.length===savedCount) break;
             await sleep(50);
           }
-          assert(saved.attendance.length+saved.staffAttendance.length===++savedCount,'one native event saved on '+page);
+          assert(saved.attendance.length+saved.staffAttendance.length===savedCount,'only accepted taps save a native event on '+page);
           assert(recorded.at(-1).requestId===presentationId,'native presentation identity retained on '+page);
           assert(document.querySelector('.topbar h1').textContent===page,'scan leaves current page open');
           if (page === 'Dashboard') assert(document.activeElement===document.querySelector('.global-search input') && document.activeElement.value==='Desktop','PC/SC attendance preserves focused search and its text');
@@ -437,7 +461,9 @@
           assert(!document.querySelector('.global-nfc-feedback .nfc-success-notice'),'confirmation clears between taps');
         }
         const attended = await state();
-        assert(attended.pending===beforeNfc.pending+10 && attended.auditCount===beforeNfc.auditCount+10,'ten page taps commit ten real attendance/audit/outbox operations');
+        const acceptedCount = savedCount-initialSavedCount;
+        assert(ignoredCount>=6,'quick repeat taps are suppressed across page navigation');
+        assert(attended.pending===beforeNfc.pending+acceptedCount && attended.auditCount===beforeNfc.auditCount+acceptedCount,'only accepted page taps commit attendance/audit/outbox operations');
         const beforeCapture = recorded.length;
         await click('Members'); await memberAction('Edit member'); await click('Scan card');
         tap('00ABCDEF');
@@ -462,26 +488,28 @@
         unknownInput.dispatchEvent(new Event('input',{bubbles:true})); await sleep(80);
         const beforeTyped = recorded.length;
         await click('Record scan');
-        await until(()=>recorded.length===beforeTyped+1 && !button('Record scan').disabled,'typed card refusal finishes');
+        await until(()=>recorded.length===beforeTyped+1 && button('Record scan')?.disabled===false,'typed card refusal finishes');
         assert(unknownInput.value==='UNKNOWN-TYPED-CARD','failed typed scan retains the card field');
         await click('Record scan');
-        await until(()=>recorded.length===beforeTyped+2 && !button('Record scan').disabled,'typed card can retry');
+        await until(()=>recorded.length===beforeTyped+2 && button('Record scan')?.disabled===false,'typed card can retry');
         assert(recorded.at(-1).requestId===recorded.at(-2).requestId,'typed scan retry retains its original native request ID');
         assert(JSON.stringify(await state())===JSON.stringify(beforeUnknown),'typed failures and retry add no native records');
         let releaseRecord;
         recordGate = new Promise(resolve => { releaseRecord=resolve; });
         const beforeBusy = recorded.length;
-        tap('TEST-CARD');
+        const busyMemberId = tap('TEST-CARD');
         await until(()=>recorded.length===beforeBusy+1,'first scan awaits its native save');
-        await click('Payments'); tap('STAFF-TEST-CARD'); releaseRecord();
+        await click('Payments'); const busyStaffId = tap('STAFF-TEST-CARD'); releaseRecord();
         await until(()=>recorded.length===beforeBusy+2,'second scan retained while first save and navigation finish');
+        await until(()=>outcomes.has(busyMemberId) && outcomes.has(busyStaffId),'both queued native scans finish');
+        const busyAccepted = Number(!outcomes.get(busyMemberId).duplicate)+Number(!outcomes.get(busyStaffId).duplicate);
         let afterBusy;
         for (let attempt=0;attempt<40;attempt++) {
           afterBusy=await state();
-          if (afterBusy.attendance.length+afterBusy.staffAttendance.length===savedCount+2) break;
+          if (afterBusy.attendance.length+afterBusy.staffAttendance.length===savedCount+busyAccepted) break;
           await sleep(50);
         }
-        assert(afterBusy.attendance.length+afterBusy.staffAttendance.length===savedCount+2,'busy member and staff scans save exactly once');
+        assert(afterBusy.attendance.length+afterBusy.staffAttendance.length===savedCount+busyAccepted,'busy member and staff scans retain the two-minute guard');
         authOverride = {...originalAuth,requiresLogin:true,configured:true,authenticated:true,canWrite:false,role:'Administrator'};
         await click('Refresh'); await until(()=>document.querySelector('.profile small')?.textContent==='Administrator · Sign out','updated account status rendered');
         const beforeLocked = recorded.length;
@@ -491,7 +519,7 @@
         await click('Refresh'); await until(()=>document.querySelector('.login-page'),'session lock returns to sign-in');
         tap('STAFF-TEST-CARD'); await sleep(650);
         assert(recorded.length===beforeLocked,'signed-out UI cannot submit NFC attendance');
-        console.log('ARMSTRONG_UI_SMOKE: real SQLite NFC attendance on all ten pages, focus, capture/test priority, unknown cards, busy navigation and access cleanup verified; hardware snapshots are simulated');
+        console.log('ARMSTRONG_UI_SMOKE: real SQLite NFC attendance and repeat-tap messages on all ten pages, focus, capture/test priority, unknown cards, busy navigation and access cleanup verified; hardware snapshots are simulated');
       } finally { window.__TAURI__ = originalTauri; }
     }
     if (restarted) {

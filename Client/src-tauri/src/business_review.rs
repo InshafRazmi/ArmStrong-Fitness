@@ -61,7 +61,7 @@ impl Store {
         // Re-send exactly the original operation and payload. No money, member
         // row, operation mapping or server receipt is rewritten or acknowledged.
         tx.execute("UPDATE business_batches SET state='pending',last_error=NULL WHERE id=?1 AND state='conflict'",[&input.batch_id]).map_err(db_error)?;
-        tx.execute("DELETE FROM metadata WHERE key IN ('business_last_error','business_retry_on','business_failures')",[]).map_err(db_error)?;
+        tx.execute("DELETE FROM metadata WHERE key IN ('business_last_error','business_retry_on','business_server_retry_on','business_failures')",[]).map_err(db_error)?;
         record(
             &tx,
             "retry business transaction",

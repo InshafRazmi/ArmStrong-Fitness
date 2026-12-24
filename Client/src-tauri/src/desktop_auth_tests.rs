@@ -19,7 +19,12 @@ impl crate::member_http::HttpsExchange for RecoveryExchange {
     ) -> std::result::Result<crate::member_http::Response, crate::member_http::ExchangeError> {
         let mut cloud = self.cloud.lock().unwrap();
         let mut status = 200;
-        let body = if request.method == "POST" {
+        let body = if request.url.ends_with("/v2/health") {
+            assert_eq!(request.method, "GET");
+            assert!(request.body.is_none());
+            assert_eq!(request.headers, vec![("accept", "application/json".into())]);
+            json!({"status":"ok","service":"armstrong-gym-api","protocolVersion":2,"businessSchemaVersion":12})
+        } else if request.method == "POST" {
             assert!(request.url.ends_with("/v2/business/push"));
             let batch: Value = serde_json::from_slice(request.body.as_ref().unwrap()).unwrap();
             let gym = request
@@ -1119,6 +1124,7 @@ fn standard_account_registers_receives_renews_and_taps_without_private_snapshot_
             member: RegisterMemberInput {
                 request_id: id(),
                 expected_admission_minor: Some(0),
+                admission_fee_minor: None,
                 name: "Registered by Standard user".into(),
                 phone: "0771234567".into(),
                 email: "".into(),

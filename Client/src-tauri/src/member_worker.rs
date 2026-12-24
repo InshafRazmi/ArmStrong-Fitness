@@ -216,12 +216,25 @@ impl Rejection {
 }
 #[derive(Clone, Debug)]
 pub(crate) enum RemoteFailure {
-    Transient { retry_after_seconds: Option<u32> },
+    Transient {
+        retry_after_seconds: Option<u32>,
+    },
+    Transport(super::member_http::ExchangeError),
+    ServerNotReady,
+    Service {
+        status: u16,
+        retry_after_seconds: Option<u32>,
+    },
     Authentication,
     Authorization,
-    Rejected { kind: Rejection, member: Value },
+    Rejected {
+        kind: Rejection,
+        member: Value,
+    },
     InvalidResponse,
-    BusinessConflict { code: String },
+    BusinessConflict {
+        code: String,
+    },
 }
 // Implementations must verify HTTPS, scope and access-token identity. They must
 // never return synthetic success or trust caller-supplied webview identity fields.
@@ -232,6 +245,7 @@ pub(crate) trait MemberTransport {
     fn pull(&mut self, after: i64) -> std::result::Result<Page, RemoteFailure>;
 }
 pub(crate) trait BusinessTransport: MemberTransport {
+    fn prepare_business_sync(&mut self) -> std::result::Result<(), RemoteFailure>;
     fn push_business(&mut self, request: &Value) -> std::result::Result<Value, RemoteFailure>;
     fn pull_business(&mut self, after: i64) -> std::result::Result<Value, RemoteFailure>;
 }

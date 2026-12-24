@@ -7,7 +7,7 @@ import { displayDate, money } from '../utils/format'
 import { errorText } from './DesktopGymProvider'
 
 export function MembershipDatesModal({ member, onClose }: { member: Member; onClose: () => void }) {
-  const { desktop } = useGym()
+  const { desktop,mode } = useGym()
   const native = desktop!.snapshot!
   const plans = native.plans.filter(plan => plan.active)
   const [form, setForm] = useState({ memberId: member.id, planId: plans[0]?.id ?? '', startsOn: native.today, endsOn: '' })
@@ -31,7 +31,7 @@ export function MembershipDatesModal({ member, onClose }: { member: Member; onCl
         <tr><td>Admission</td><td>{money(paper.admissionFeeMinor / 100)}</td><td>{money(paper.admissionPaidMinor / 100)}</td><td>{money(paper.admissionDueMinor / 100)}</td></tr>
       </tbody></table><p className="form-note">Balances when entered. Current dues include later payments and are shown in Members and Payments.</p>
     </div>}
-    {administratorAccess(desktop?.authStatus) && <form className="modal-form" onSubmit={event => void save(event)}><fieldset className="foundation-fields" disabled={busy || !plans.length || member.active === false}>
+    {mode!=='web' && administratorAccess(desktop?.authStatus) && <form className="modal-form" onSubmit={event => void save(event)}><fieldset className="foundation-fields" disabled={busy || !plans.length || member.active === false}>
       <label><span>Plan</span><select value={form.planId} onChange={event => setForm({ ...form, planId: event.target.value })}>{plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · {money(plan.priceMinor / 100)}</option>)}</select></label>
       <label><span>Start date</span><input type="date" required min="1900-01-01" max="2200-12-31" value={form.startsOn} onChange={event => setForm({ ...form, startsOn: event.target.value })}/></label>
       <label><span>Last valid day (inclusive)</span><input type="date" required min={form.startsOn} max="2200-12-31" value={form.endsOn} onChange={event => setForm({ ...form, endsOn: event.target.value })}/></label>

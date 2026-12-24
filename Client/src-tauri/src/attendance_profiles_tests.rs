@@ -31,6 +31,7 @@ impl Fixture {
             .register_member_with_trainer(StaffRegisterInput {
                 member: RegisterMemberInput {
                     expected_admission_minor: None,
+                    admission_fee_minor: None,
                     request_id: id(),
                     name: "Synthetic female member".into(),
                     phone: "0771234567".into(),
@@ -65,6 +66,22 @@ impl Fixture {
     fn now() -> DateTime<Utc> {
         "2026-10-08T18:29:55Z".parse().unwrap()
     }
+    fn tap_at(&mut self, staff: bool, now: DateTime<Utc>) -> Value {
+        if staff {
+            self.store.staff_attendance_at(self.scan(), now).unwrap()
+        } else {
+            self.store
+                .attendance_at(
+                    AttendanceInput {
+                        request_id: id(),
+                        member_or_card: "member-card".into(),
+                        source: "NFC".into(),
+                    },
+                    now,
+                )
+                .unwrap()
+        }
+    }
 }
 impl Drop for Fixture {
     fn drop(&mut self) {
@@ -77,23 +94,23 @@ impl Drop for Fixture {
 #[test]
 fn staff_scans_alternate_suppress_bounce_and_restart_each_colombo_business_day() {
     let mut f = Fixture::new();
-    let now = Fixture::now();
+    let now = Fixture::now() - chrono::Duration::minutes(5);
     let first = f.store.staff_attendance_at(f.scan(), now).unwrap();
     assert_eq!(first["type"], "Check-in");
     let bounced = f
         .store
-        .staff_attendance_at(f.scan(), now + chrono::Duration::milliseconds(1999))
+        .staff_attendance_at(f.scan(), now + chrono::Duration::milliseconds(119_999))
         .unwrap();
     assert_eq!(bounced["duplicate"], true);
     assert_eq!(bounced["id"], first["id"]);
     let second = f
         .store
-        .staff_attendance_at(f.scan(), now + chrono::Duration::seconds(2))
+        .staff_attendance_at(f.scan(), now + chrono::Duration::minutes(2))
         .unwrap();
     assert_eq!(second["type"], "Check-out");
     let next = f
         .store
-        .staff_attendance_at(f.scan(), now + chrono::Duration::seconds(5))
+        .staff_attendance_at(f.scan(), now + chrono::Duration::seconds(305))
         .unwrap();
     assert_eq!(next["type"], "Check-in");
     let s = f.store.snapshot().unwrap();
@@ -107,7 +124,7 @@ fn staff_scans_alternate_suppress_bounce_and_restart_each_colombo_business_day()
     };
     let result = f
         .store
-        .staff_attendance_at(manual, now + chrono::Duration::seconds(6))
+        .staff_attendance_at(manual, now + chrono::Duration::seconds(306))
         .unwrap();
     assert_eq!(result["type"], "Check-out");
     assert!(f
@@ -120,6 +137,123 @@ fn staff_scans_alternate_suppress_bounce_and_restart_each_colombo_business_day()
         .conn
         .execute("DELETE FROM staff_attendance", [])
         .is_err());
+}
+
+#[test]
+fn member_and_staff_nfc_cooldowns_survive_restart_and_ignore_repeats_for_exactly_two_minutes() {
+    for staff in [false, true] {
+        let mut f = Fixture::new();
+        let now = Fixture::now() - chrono::Duration::hours(1);
+        let table = if staff {
+            "staffAttendance"
+        } else {
+            "attendance"
+        };
+        let first = f.tap_at(staff, now);
+        assert_eq!(first["type"], "Check-in");
+        assert_eq!(
+            f.tap_at(!staff, now + chrono::Duration::seconds(1))["type"],
+            "Check-in",
+            "Another person's card must work during the first person's guard"
+        );
+        for elapsed in [0, 2_000, 60_000, 119_999] {
+            let duplicate = f.tap_at(staff, now + chrono::Duration::milliseconds(elapsed));
+            assert_eq!(duplicate["duplicate"], true);
+            assert_eq!(duplicate["id"], first["id"]);
+        }
+        assert_eq!(
+            f.store.snapshot().unwrap()[table].as_array().unwrap().len(),
+            1
+        );
+        f.store = Store::open(&f.path).unwrap();
+        assert_eq!(
+            f.tap_at(staff, now + chrono::Duration::milliseconds(119_999))["duplicate"],
+            true,
+            "Restarting must not clear the guard"
+        );
+        let second = f.tap_at(staff, now + chrono::Duration::minutes(2));
+        assert_eq!(
+            second["type"], "Check-out",
+            "Ignored taps must not restart the guard"
+        );
+        for elapsed in [120_000, 122_000, 239_999] {
+            let duplicate = f.tap_at(staff, now + chrono::Duration::milliseconds(elapsed));
+            assert_eq!(duplicate["duplicate"], true);
+            assert_eq!(duplicate["id"], second["id"]);
+        }
+        let third = f.tap_at(staff, now + chrono::Duration::minutes(4));
+        assert_eq!(third["type"], "Check-in");
+        assert_eq!(
+            f.store.snapshot().unwrap()[table].as_array().unwrap().len(),
+            3
+        );
+    }
+}
+
+#[test]
+fn member_and_staff_nfc_cooldowns_span_colombo_midnight() {
+    for staff in [false, true] {
+        let mut f = Fixture::new();
+        let now = Fixture::now();
+        let table = if staff {
+            "staffAttendance"
+        } else {
+            "attendance"
+        };
+        let first = f.tap_at(staff, now);
+        for elapsed in [5_000, 119_999] {
+            let duplicate = f.tap_at(staff, now + chrono::Duration::milliseconds(elapsed));
+            assert_eq!(duplicate["duplicate"], true);
+            assert_eq!(duplicate["id"], first["id"]);
+        }
+        assert_eq!(
+            f.store.snapshot().unwrap()[table].as_array().unwrap().len(),
+            1
+        );
+        let next_day = f.tap_at(staff, now + chrono::Duration::minutes(2));
+        assert_eq!(next_day["type"], "Check-in");
+        let snapshot = f.store.snapshot().unwrap();
+        assert_eq!(snapshot[table].as_array().unwrap().len(), 2);
+        assert_eq!(snapshot[table][0]["businessOn"], "2026-10-09");
+    }
+}
+
+#[test]
+fn manual_attendance_can_be_recorded_during_the_nfc_guard_without_clearing_it() {
+    for staff in [false, true] {
+        let mut f = Fixture::new();
+        let now = Fixture::now() - chrono::Duration::hours(1);
+        let first = f.tap_at(staff, now);
+        let manual_at = now + chrono::Duration::seconds(1);
+        let manual = if staff {
+            f.store.staff_attendance_at(
+                StaffAttendanceInput {
+                    request_id: id(),
+                    staff_or_card: f.staff.clone(),
+                    source: "Manual".into(),
+                },
+                manual_at,
+            )
+        } else {
+            f.store.attendance_at(
+                AttendanceInput {
+                    request_id: id(),
+                    member_or_card: f.member.clone(),
+                    source: "Manual".into(),
+                },
+                manual_at,
+            )
+        }
+        .unwrap();
+        assert_eq!(manual["type"], "Check-out");
+        let duplicate = f.tap_at(staff, now + chrono::Duration::milliseconds(119_999));
+        assert_eq!(duplicate["duplicate"], true);
+        assert_eq!(duplicate["id"], first["id"]);
+        assert_eq!(
+            f.tap_at(staff, now + chrono::Duration::minutes(2))["type"],
+            "Check-in"
+        );
+    }
 }
 
 #[test]

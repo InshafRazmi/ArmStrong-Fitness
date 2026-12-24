@@ -58,7 +58,9 @@ Open **NFC Attendance** to record a card. The card owner determines whether a
 member or staff event is recorded, and the activity view switches to that group.
 The **Staff** tab also offers manual attendance for active staff. Events alternate
 Check-in / Check-out each Asia/Colombo business day. Repeated NFC scans within
-two seconds are ignored. Retrying the same operation never creates a second
+two minutes show **NFC already tapped** and are ignored without restarting the
+timer. This guard also applies after check-out and survives app restarts and
+midnight. Retrying the same operation never creates a second
 attendance event, including after card reassignment. Staff cards do not grant
 application sign-in access. Physical reader acceptance remains manual.
 

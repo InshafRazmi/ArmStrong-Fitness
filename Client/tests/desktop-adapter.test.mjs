@@ -126,7 +126,8 @@ test('offline unlock, session renewal and member sync expose no client identity,
   await assert.rejects(api.desktopUnlockOffline(),/authorization refused/)
   await assert.rejects(api.desktopRenewSession(),/authorization refused/)
   await assert.rejects(api.synchronizeMembers(),/authorization refused/)
-  assert.deepEqual(calls,[{command:'desktop_unlock_offline',args:undefined},{command:'desktop_renew_session',args:undefined},{command:'synchronize_members',args:undefined}])
+  await assert.rejects(api.synchronizeMembers(true),/authorization refused/)
+  assert.deepEqual(calls,[{command:'desktop_unlock_offline',args:undefined},{command:'desktop_renew_session',args:undefined},{command:'synchronize_members',args:undefined},{command:'synchronize_members',args:{retryNow:true}}])
   delete globalThis.window
 })
 

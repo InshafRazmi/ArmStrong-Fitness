@@ -4,8 +4,9 @@ Fastify on Render, with Supabase PostgreSQL and Auth, serves the installed Tauri
 application. Protocol 2 synchronizes members/cards, plans/periods, attendance,
 invoices/payments/allocations/receipts/reversals, products/sales/stock,
 expenses/voids, gym profile and audit. Approved Administrators can edit from their
-enrolled computers. Standard users receive restricted operational access on an
-Administrator-prepared workstation. Historical user references cannot grant
+enrolled computers. Either approved account can sign in on a fresh workstation
+after migration 14; Standard accounts retain restricted operational access.
+Historical user references cannot grant
 roles. See [business protocol](docs/BUSINESS_SYNC.md) and
 [application accounts](../Client/docs/ACCOUNTS.md).
 
@@ -89,6 +90,21 @@ The live business test uses only the existing disposable test project, with
 transactional fixture rollback. Do not point it at a production database.
 Windows CI generates its own native fixture and checks the contract without
 loading any account/database credentials.
+
+The deleted-member card reuse regression uses synthetic native envelopes:
+
+```sh
+# From Client:
+ARMSTRONG_MEMBER_CARD_REUSE_FIXTURE_PATH=/tmp/armstrong-member-card-reuse-fixture.json cargo test --manifest-path src-tauri/Cargo.toml --locked --lib nfc_reuse_tests
+# From server:
+ARMSTRONG_MEMBER_CARD_REUSE_FIXTURE_PATH=/tmp/armstrong-member-card-reuse-fixture.json npm run test:member-card-reuse-contract
+ARMSTRONG_MEMBER_CARD_REUSE_FIXTURE_PATH=/tmp/armstrong-member-card-reuse-fixture.json npm run test:integration:member-card-reuse
+```
+
+The PostgreSQL test uses only the configured disposable project and rolls back
+all fixture data; its verified scope is synthetic, so it does not test real
+Auth. Deploy the matching API validation and upgrade sharing desktops to native
+schema 13 before reusing deleted-member cards. No PostgreSQL migration is needed.
 
 ## Compatibility and limits
 

@@ -1,4 +1,12 @@
-# Native Administrator sign-in
+# Native account sign-in
+
+Current policy (2026-10-16): both `armstrong@gmail.com` (Administrator) and
+`armstaff@gmail.com` (Standard) can sign in directly on a fresh desktop using
+their existing passwords. Production migration 14 removes the earlier
+Administrator-first workstation requirement. Use a Standard-capable app
+(v0.1.16 or later), internet for first sign-in and initial synchronization.
+Existing roles and revoked/read-only device restrictions remain intact. See
+[account access](ACCOUNTS.md); the older setup notes below describe prior rollout.
 
 Windows is the required installed-app platform; Linux is optional. Windows builds
 using `packaged-auth` include the approved three public connection settings, so

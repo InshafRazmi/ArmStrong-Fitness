@@ -53,6 +53,7 @@ impl Fixture {
         StaffRegisterInput {
             member: RegisterMemberInput {
                 expected_admission_minor: None,
+                admission_fee_minor: None,
                 request_id: id(),
                 name: "Synthetic training member".into(),
                 phone: "0771234567".into(),

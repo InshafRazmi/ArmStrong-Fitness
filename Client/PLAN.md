@@ -1,5 +1,178 @@
 # Core release plan
 
+## Dashboard profit/cash figures and admission fee controls — 2026-12-25
+
+Implemented the admin dashboard's daily net profit and all-time recorded cash
+balance from posted payments, sales, expenses, and reversals. Added an editable
+per-registration admission fee, with the Gym Profile value as the prefilled
+default. Native and website registration payloads accept the chosen LKR minor
+unit amount and issue the corresponding invoice. Existing admission history is
+preserved. Build/compilation status and the known cash-opening-balance and live
+deployment limits are in `STATUS.md`.
+
+## Wake the API before synchronization — 2026-10-20
+
+Add a credential-free readiness request before first/resumed native business
+sync. Cache recent successful API activity, honor retry deadlines before waking,
+and retain staff/session/receipt checks after the network call. Use a bounded
+request suitable for a sleeping API. Verify failure recovery without changing
+live gym data, and deliver a local Linux update preserving the previous package.
+
+Implemented: five readiness checks, two worker tests and a real native public
+probe pass. The live probe passed on retry after an initial connection timeout;
+it does not establish cold-start or authenticated staff acceptance. Completed:
+279 native tests (four probes ignored by default), 26 adapter checks, 40 interface
+checks, local 0.1.22 packaging and independent source/archive/payload/dependency/
+Auth/frontend/checksum verification pass. Installation/live staff and forced
+cold-start acceptance remain separate; see STATUS.md.
+
+## Improve staff/owner synchronization recovery — 2026-10-20
+
+Implement safe failure categories, visible retry times, immediate manual retry
+that respects server rate limits, a shorter maximum client backoff, and bounded
+business HTTPS timeouts that allow a slow API wakeup. Preserve original requests,
+financial history, staff permissions and verified receipt/session checks. Build
+a local Linux update from published 0.1.20 plus these scoped changes; preserve
+unfinished website work and the previous package.
+
+Implemented and verified: baseline build, 272 native tests (three existing probes
+ignored), 26 adapter checks and 40 interface checks pass. The local Linux 0.1.21
+package is built; archive/payload, dependencies, packaged Auth/frontend and
+checksum verification pass. Live staff acceptance and confirmation of the actual
+hosting plan remain separate; see STATUS.md.
+
+## Rebuild latest Linux package — 2026-10-20
+
+Completed: confirmed published v0.1.20 is latest, checked the isolated source
+against its manifest and release, preserved the previous delivery, and rebuilt
+the Arch Linux x86_64 package. Frontend/interface, packaged-auth and Standard-user
+checks, archive/payload/permissions/dependencies and checksums pass. Current
+package and installation notes are under `dist-linux/v0.1.20/`; see STATUS.md.
+Actual staff password login on the affected computer remains an acceptance step.
+
+## Linux 0.1.20 package — 2026-10-19
+
+Build the existing Arch Linux x86_64 package from published v0.1.20 source,
+including both NFC corrections and packaged public Auth. Keep unfinished website
+work separate. Update the packaged Linux instructions, verify the source and
+package payload, runtime libraries and checksums, and deliver locally. Record
+Linux webview, installation and hardware acceptance separately.
+
+Completed: the local v0.1.20 Arch package and delivery evidence are built and
+verified. All 267 native tests (three existing probes ignored), 39 interface
+groups, real Wayland forms and process restart pass. Record the host audio-sink
+warning and remaining physical/install/login acceptance separately; see STATUS.md.
+
+## Publish Windows 0.1.20 NFC update — 2026-10-18
+
+The owner explicitly requests building and releasing the update, authorizing
+the scoped release commit/tag/push and GitHub publication. Prepare isolated
+source from published v0.1.18 containing both NFC corrections, schema 13 and the
+matching API validator. Keep unfinished website work in this workspace. Verify
+release-source tests, Windows CI, exact installer payload/hash, updater signature
+and feed before publishing latest. Package the matching API source; activate it
+only through confirmed Render access and verify `memberCardReuseVersion: 1`.
+No PostgreSQL migration or production business-data change is required.
+
+Completed: scoped source/tag pushed and signed Windows v0.1.20 published as
+latest. Windows CI, installer/payload/source/updater verification and all ten
+remote asset size/digest checks pass. Live API health reports the card-reuse
+capability; hosting deployment occurred externally. See `STATUS.md` and
+`dist-windows/v0.1.20/RELEASE-STATE.json` for exact source, build and checksum.
+
+## Reuse NFC cards after member deletion — 2026-10-18
+
+Keep deleted profiles and card/attendance history immutable, but reserve each
+NFC number only for members who have not been permanently deleted. Replace the
+SQLite profile-wide NFC constraint with deletion-aware checks through an explicit
+schema upgrade, preserving all rows and frozen synchronization envelopes. Apply
+the same rule in native saves, legacy member import and server business validation.
+Verify clearing/saving, previous deletions, new deletions, duplicate protection,
+restart, backup/restore and cross-device synchronization before delivery.
+
+Completed locally: schema 13, native/import/conflict-review/server checks,
+preservation regression tests, frontend build, native/server suites and rolled-back
+real PostgreSQL acceptance pass. Existing v0.1.19 delivery is unchanged. Matching
+API deployment and upgraded desktop installers remain release steps.
+
+## Windows 0.1.19 NFC guard installer — 2026-10-18
+
+Build and verify a local Windows x64 installer containing the approved two-minute
+member/staff NFC guard and **NFC already tapped** notice. Prepare isolated source
+from v0.1.18 with the native fix, tests, documentation and matching 0.1.19 package
+versions. Preserve the earlier release and unrelated staged website work. Use the
+pinned local MSVC cross-build tools, packaged Auth, static C runtime and embedded
+WebView2 offline installer. Verify release-source tests, NSIS integrity, exact
+app/WebView2 payload, version/architecture, NFC imports, public Auth and exclusion
+of test/demo hooks; deliver the installer with checksums. Record Windows runtime
+acceptance separately. This request is local installer delivery.
+
+Completed: the 0.1.19 installer, source patch/manifest, checksums and verification
+report are delivered locally. Build, release-source NFC/interface checks and
+installer/payload acceptance pass. Windows execution and physical NFC acceptance
+remain separate; see `STATUS.md` for the exact installer and checksum.
+
+## Windows 0.1.18 release — 2026-10-16
+
+The owner requests a new Windows build and publication. Prepare an isolated
+release from v0.1.17, preserving the v0.1.16 native black/amber presentation and
+the removed attendance notice. Include migration 14 and corrected fresh-device
+account instructions/tests; exclude all unfinished website/browser/API work.
+Keep v0.1.17 and older immutable releases intact. Verify source versions, native
+authorization/business tests, frontend/interface checks, Windows CI, exact
+installer payload, updater signature and manifest before publishing latest.
+The earlier no-push instruction remains until scoped release-push approval is
+obtained; prepare reviewable release source first. Do not push website work or
+deploy the API/database as part of the installer release.
+
+## Fresh-device sign-in and native appearance correction — 2026-10-16
+
+The owner requires both approved Administrator and Standard accounts to sign in
+on a fresh device with their own email/password, without an Administrator
+signing in first. Add a forward-only enrollment migration preserving role
+checks, revoked/read-only devices, possession proofs and reset recovery. Let
+either approved account initialize the server-owned website writer. Verify
+fresh enrollment, denials and transactional operations in rolled-back test SQL.
+Production activation must be recorded separately. Restore v0.1.16 native
+Dashboard/Members markup and colors; restrict the new responsive styling to
+browser presentation. Keep all changes local; do not push Git.
+
+## Live hosted website integration — 2026-10-16
+
+Replace the hosted build's browser-demo entry with real Supabase sign-in and
+authenticated API data. Use approved account policy and server-derived gym/role;
+never expose private tables, database credentials or device secrets to browsers.
+Implement online member registration/editing, payments/renewals and attendance
+through validated server commands and the existing atomic business journal so
+desktop synchronization receives website changes. Preserve money/date/history
+rules, replay protection, account revocation and Standard-user filtering. Keep
+native reader setup/backups in the desktop app. Use an explicit web-origin
+allowlist; test PostgreSQL changes with disposable rolled-back fixtures before
+production activation. Keep all work local and do not push Git. Prepare reviewed
+migration/API/site deployment instructions and report activation separately.
+
+## Website-only hosting build — 2026-10-16
+
+The owner clarified that delivery is the website build for manual hosting and
+requested no Git push. Provide `npm run build:web`, separate `dist-web/` output
+with relative asset URLs and the report-font license, a static-files ZIP and
+hosting instructions. Preserve the existing explicitly labeled browser demo;
+live browser authentication/shared gym data are a separate integration scope.
+The actual built website passes responsive/control checks; the archive passes
+integrity/static-file checks. All changes remain local.
+
+## Dashboard and Members presentation — 2026-10-16
+
+Refresh only Dashboard and Members with a premium charcoal/amber presentation,
+responsive cards and chart grids, a unified member directory and member cards on
+phones. Adapt their shared navigation/header for narrow screens while retaining
+the existing shell on all other routes. Preserve native actions, account gates,
+membership/finance calculations and stored records; add no dependencies or
+backend changes. Verify phone/tablet/desktop widths, navigation keyboard focus,
+member controls, both roles and the native webview/process-restart workflows.
+Rebuild the normal authenticated executable after native smoke acceptance.
+This source update does not publish a website or replace existing installers.
+
 ## Windows 0.1.17: remove the attendance page notice — 2026-10-16
 
 Remove the requested informational sentence below the NFC reader status on

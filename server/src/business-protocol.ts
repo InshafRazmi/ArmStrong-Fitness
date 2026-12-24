@@ -116,7 +116,7 @@ export function validateState(s: State) {
   unique(rows('plans').map(r => String(r.name).toLowerCase()));
   unique(rows('products').map(r => String(r.sku).toUpperCase()));
   unique(rows('users').map(r => r.subject)); unique(rows('users').map(r => String(r.email).toLowerCase()));
-  unique(rows('members').filter(r => r.nfc_id !== null).map(r => String(r.nfc_id).toUpperCase()));
+  unique(rows('members').filter(r => r.nfc_id !== null && !get('member_deletions', r.id)).map(r => String(r.nfc_id).toUpperCase()));
   const cards = rows('nfc_cards').filter(r => r.revoked_at === null);
   unique(cards.map(r => r.uid)); unique(cards.map(r => r.member_id));
   for (const r of cards) if (need('members', r.member_id).nfc_id !== r.uid) conflict('business_card_conflict');

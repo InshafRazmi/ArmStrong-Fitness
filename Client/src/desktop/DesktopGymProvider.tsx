@@ -43,7 +43,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
     syncRunning.current = true; setSyncing(true)
     try {
       await api.desktopRenewSession()
-      const outcome = await api.synchronizeMembers()
+      const outcome = await api.synchronizeMembers(manual)
       if (outcome.state === 'failed' || outcome.state === 'blocked') setSyncFailed(true)
       else if (outcome.state === 'complete' || outcome.state === 'yielded') setSyncFailed(false)
       if (manual) notify(outcome.reason, outcome.state === 'complete' ? 'success' : outcome.state === 'failed' || outcome.state === 'blocked' ? 'error' : 'info')
@@ -101,7 +101,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
   }
   async function commit(write: () => Promise<api.WriteOutcome | void>, message = 'Saved in SQLite. Server synchronization remains pending.') {
     const result = await write()
-    notify(result?.duplicate ? 'Duplicate scan ignored; the earlier attendance event is retained.' : message, result?.duplicate ? 'info' : 'success')
+    notify(result?.duplicate ? 'NFC already tapped' : message, result?.duplicate ? 'info' : 'success')
     await afterCommit()
   }
   const request = (id?: string) => {
@@ -151,7 +151,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
       recordStaffAttendance: input => commit(() => api.recordStaffAttendance(input), 'Staff attendance saved.'),
       recordNfcAttendance: async input => {
         const result = await api.recordNfcAttendance(input)
-        notify(result.duplicate ? 'Duplicate scan ignored.' : `${result.entity} attendance saved.`, result.duplicate ? 'info' : 'success')
+        notify(result.duplicate ? 'NFC already tapped' : `${result.entity} attendance saved.`, result.duplicate ? 'info' : 'success')
         await afterCommit()
         return result
       },
@@ -181,7 +181,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
       },
     },
     addMember: async member => {
-      const result = await api.registerMemberWithTrainer({gender: member.gender ?? null, trainerId: member.trainerId ?? null, trainerVersion: member.trainerVersion ?? null, member: { expectedAdmissionMinor: member.expectedAdmissionMinor, requestId: member.requestId, name: member.name, phone: member.phone, email: member.email, nfcId: member.nfcId, planId: member.planId, planVersion: member.planVersion, startsOn: member.startsOn } })
+      const result = await api.registerMemberWithTrainer({gender: member.gender ?? null, trainerId: member.trainerId ?? null, trainerVersion: member.trainerVersion ?? null, member: { expectedAdmissionMinor: member.expectedAdmissionMinor, admissionFeeMinor: member.admissionFeeMinor, requestId: member.requestId, name: member.name, phone: member.phone, email: member.email, nfcId: member.nfcId, planId: member.planId, planVersion: member.planVersion, startsOn: member.startsOn } })
       notify('Member and joining charges saved. Unpaid amounts are due to pay.')
       await afterCommit()
       return result.id

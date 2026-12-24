@@ -72,10 +72,16 @@ owner-only SQL function cannot be executed by public/Auth/API runtime roles.
 Reapproval/reactivation is explicit; unapproved or inactive registrations stay
 locked. The owner account cannot be registered as Standard through this command.
 
-The Administrator must sign in and synchronize on a computer first. A Standard
-account cannot register its own device proof, reactivate a revoked computer or
-enable a read-only computer. New installations must finish their initial gym
-download before Standard users save changes. Card UIDs never grant app access.
+Both approved accounts can sign in on a fresh computer with their own email and
+password. Production migration 14 is activated. No prior Administrator sign-in is
+required. First sign-in needs internet, and a new native installation downloads
+the existing gym history before Standard users save changes. Standard sign-in
+cannot reactivate a revoked computer, enable an existing read-only computer or
+replace another computer's possession proof. Card UIDs never grant app access.
+
+The hosted website also accepts either approved account on a fresh browser or
+device. Its first approved sign-in initializes the server-owned web writer;
+the browser receives no desktop device proof. Website access needs internet.
 
 ## Deployment
 
@@ -96,9 +102,17 @@ Administrator sign-in remains compatible during rollout. Build/install the new
 Windows version after the coordinated server update; published **v0.1.15** still
 has its original Administrator-only desktop login.
 
+Migration **14**, `20261016150103_approved_accounts_new_computers.sql`, removes
+the earlier requirement for an Administrator to enroll a Standard user's fresh
+computer first. It preserves existing roles, revocations and financial history.
+The hosted website additionally requires migration 13 and the website API/origin
+configuration. Migration 14 is committed and both actual approved identities passed rollback-only
+fresh-device SQL enrollment checks in production. No test registrations remain.
+Website migration 13 and the website API are still pending deployment.
+
 Verify the deployed `/v2/health` includes `accountPolicyVersion: 1` and
-`businessSchemaVersion: 12`. Then sign in as Administrator and synchronize the
-workstation before switching to the approved Standard user. Test member creation,
+`businessSchemaVersion: 12`. Test first sign-in on separate fresh profiles using
+each approved account directly, then synchronize. Test member creation,
 a partial collection and receipt, renewal, attendance, and denied private
 screens/commands. Existing actor-owned pending transactions must synchronize
 under their original account before switching where possible.

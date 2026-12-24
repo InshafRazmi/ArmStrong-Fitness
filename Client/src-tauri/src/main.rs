@@ -122,10 +122,11 @@ fn foundation_snapshot(db: State<Database>) -> Result<serde_json::Value, String>
 #[tauri::command]
 async fn synchronize_members(
     db: State<'_, Database>,
+    retry_now: Option<bool>,
 ) -> Result<armstrong_core::MemberSyncOutcome, String> {
     let job = {
         let store = db.access(false, "synchronize_members")?;
-        db.1.prepare_member_sync(&store)?
+        db.1.prepare_member_sync_with_retry(&store, retry_now.unwrap_or(false))?
     };
     let auth = db.1.clone();
     let outcome = tauri::async_runtime::spawn_blocking(move || auth.run_member_sync(job))

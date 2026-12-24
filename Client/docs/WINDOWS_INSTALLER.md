@@ -6,7 +6,46 @@ Administrator account and work with the same gym data. New computers need
 internet for first sign-in and initial data download. Network outages must retain
 local changes for real synchronization after reconnect.
 
-## Current packaging milestone
+## Published Windows 0.1.20 — 2026-10-18
+
+Download the signed updater installer from
+[v0.1.20](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.20)
+while signed into a GitHub account with repository access. It includes both the
+two-minute NFC repeat-tap guard and deleted-member NFC card reuse. Close
+ArmStrong before installing and upgrade every sharing desktop before reusing a
+deleted member's card. The schema-13 upgrade preserves records and pending sync;
+older desktop versions cannot open the upgraded database.
+
+The live API reports `memberCardReuseVersion: 1`. No new PostgreSQL migration is
+required. Windows CI and independent installer/payload/updater checks pass, and
+all ten published asset sizes/digests match. Build identity, checksums,
+verification reports and matching API source are attached. No Authenticode
+publisher certificate is configured; physical Windows/hardware acceptance is
+separate. Anonymous update checks cannot access this private repository.
+
+Local verified installer:
+`../dist-windows/v0.1.20/ArmStrong.Fitness_0.1.20_x64-setup.exe`
+(226,038,257 bytes). SHA-256:
+`da5333b65db4f007ceaf21506331a03482552fa1a964e90c48dc129e218e9941`.
+
+## Local Windows 0.1.19 delivery — 2026-10-18
+
+The NFC guard installer is available locally at
+`../dist-windows/v0.1.19/ArmStrong-Fitness_0.1.19_x64-setup.exe`
+(226,086,724 bytes). It adds a two-minute guard after member/staff NFC check-in
+and check-out; repeated taps show **NFC already tapped** without another event
+or extending the timer. Saved timestamps preserve the guard across restarts and
+midnight. The source is v0.1.18 plus the scoped NFC fix and matching 0.1.19 versions.
+
+The folder contains `SHA256SUMS`, `VERIFICATION.json`, `BUILD-INFO.txt`, the source
+manifest/patch and build scripts. Release-source NFC/interface checks, optimized
+Windows compilation, NSIS integrity, exact payload, version/architecture, native
+NFC/static runtime, packaged Auth, offline WebView2 and report-font license checks
+pass. This Linux cross-build is for manual installation; no Authenticode or
+updater signature is supplied. Windows installation/sign-in and physical reader
+acceptance remain separate. No publication or Git push is included.
+
+## Earlier packaging milestone
 
 Version 0.1.15 is published as the latest verified Windows release. NFC attendance
 works on Dashboard and every page while signed in with attendance access; the

@@ -5,6 +5,15 @@ use super::*;
 use std::process::Command;
 use url::Url;
 const HEADER_LIMIT: usize = 16 * 1024;
+// A sleeping API can take about a minute to wake. Business I/O runs on the
+// background worker; password/session requests retain their shorter deadline.
+fn deadlines(extended: bool) -> (u64, u64) {
+    if extended {
+        (75, 10)
+    } else {
+        (15, 5)
+    }
+}
 pub(super) struct NativeHttps {
     origins: [String; 2],
 }
@@ -14,6 +23,10 @@ impl NativeHttps {
             origins: [auth_origin.into(), api_origin.into()],
         }
     }
+}
+fn extended_deadline(client: &NativeHttps, url: &Url) -> bool {
+    url.path().starts_with("/v2/business/")
+        || (url.path() == "/v2/health" && url.origin().ascii_serialization() == client.origins[1])
 }
 fn quoted(value: &str) -> std::result::Result<String, ExchangeError> {
     if value.contains('\0') {
@@ -61,7 +74,8 @@ fn config(client: &NativeHttps, request: &Request) -> std::result::Result<Vec<u8
     {
         return Err(ExchangeError::InvalidResponse);
     }
-    let mut config = format!("silent\nhttp1.1\ninclude\nproto = \"=https\"\nproto-redir = \"=https\"\nmax-redirs = 0\nmax-time = 15\nconnect-timeout = 5\ntlsv1.2\nnoproxy = \"*\"\nurl = {}\nrequest = {}\nmax-filesize = {}\nheader = \"Expect:\"\n",quoted(&request.url)?,quoted(request.method)?,request.response_limit);
+    let (total, connect) = deadlines(extended_deadline(client, &url));
+    let mut config = format!("silent\nhttp1.1\ninclude\nproto = \"=https\"\nproto-redir = \"=https\"\nmax-redirs = 0\nmax-time = {total}\nconnect-timeout = {connect}\ntlsv1.2\nnoproxy = \"*\"\nurl = {}\nrequest = {}\nmax-filesize = {}\nheader = \"Expect:\"\n",quoted(&request.url)?,quoted(request.method)?,request.response_limit);
     for (name, value) in &request.headers {
         if !matches!(
             *name,
@@ -211,11 +225,12 @@ fn exit_error(code: Option<i32>) -> ExchangeError {
 impl HttpsExchange for NativeHttps {
     fn send(&mut self, request: Request) -> std::result::Result<Response, ExchangeError> {
         let input = config(self, &request)?;
+        let url = Url::parse(&request.url).map_err(|_| ExchangeError::InvalidResponse)?;
         let output = super::native_process::run(
             command()?,
             input,
             request.response_limit + HEADER_LIMIT + 4,
-            Duration::from_secs(18),
+            Duration::from_secs(deadlines(extended_deadline(self, &url)).0 + 3),
         )
         .map_err(|error| match error {
             super::native_process::ProcessError::Start => ExchangeError::ClientUnavailable,

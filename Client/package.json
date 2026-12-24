@@ -7,8 +7,10 @@
     "dev": "vite",
     "feedback:preview": "vite --mode feedback --host 127.0.0.1 --port 4174 --strictPort",
     "build": "tsc -b && vite build",
+    "build:web": "tsc -b && vite build --mode web --base ./ --outDir dist-web && node scripts/prepare-web-hosting.mjs",
     "build:desktop": "tsc -b && vite build --mode desktop && node scripts/check-packaged-frontend.mjs",
     "preview": "vite preview",
+    "preview:web": "vite preview --outDir dist-web",
     "test:core": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
     "desktop:build": "npm run build && cargo build --manifest-path src-tauri/Cargo.toml --features desktop,custom-protocol --locked",
     "desktop:run": "npm run desktop:build && cargo run --manifest-path src-tauri/Cargo.toml --features desktop,custom-protocol --locked",
@@ -20,6 +22,7 @@
     "test:ui": "node tests/desktop-adapter.test.mjs && node tests/interface-render.mjs && node tests/nfc-feedback.test.mjs && node tests/nfc-reader.test.mjs && node tests/reception.test.mjs && node tests/report-pdf.test.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.118.0",
     "@tauri-apps/plugin-process": "2.3.0",
     "@tauri-apps/plugin-updater": "2.11.0",
     "@vitejs/plugin-react": "latest",

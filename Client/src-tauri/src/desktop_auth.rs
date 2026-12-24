@@ -42,6 +42,7 @@ pub struct PendingMemberSync {
     path: std::path::PathBuf,
     session: super::removal::Session,
     epoch: u64,
+    retry_now: bool,
 }
 pub struct PendingInitialProfileRecovery {
     source: PendingMemberSync,
@@ -501,6 +502,13 @@ impl DesktopAuth {
         super::native_credentials::OsVault.clear_access(&device)
     }
     pub fn prepare_member_sync(&self, store: &Store) -> Result<PendingMemberSync> {
+        self.prepare_member_sync_with_retry(store, false)
+    }
+    pub fn prepare_member_sync_with_retry(
+        &self,
+        store: &Store,
+        retry_now: bool,
+    ) -> Result<PendingMemberSync> {
         store.native_identity(false)?;
         if !self.online_transport.load(Ordering::SeqCst) {
             return Err(
@@ -516,6 +524,7 @@ impl DesktopAuth {
                 .ok_or("Verified sign-in is required")?
                 .clone(),
             epoch: self.epoch.load(Ordering::SeqCst),
+            retry_now,
         })
     }
     pub fn run_member_sync(&self, job: PendingMemberSync) -> Result<MemberSyncOutcome> {
@@ -534,13 +543,14 @@ impl DesktopAuth {
         worker.removal_session = Some(job.session);
         // The durable session nonce is rechecked inside every receipt/page
         // transaction, so a logout or another app cannot commit a late reply.
-        let run = worker.run_business_sync(
+        let run = worker.run_business_sync_with_retry(
             transport,
             Utc::now(),
             Limits {
                 pushes: 10,
                 pages: 5,
             },
+            job.retry_now,
         );
         if job.epoch != self.epoch.load(Ordering::SeqCst) {
             *slot = None;
@@ -559,17 +569,17 @@ impl DesktopAuth {
                 pages,
                 "Gym synchronization will continue on the next run.".into(),
             ),
-            Run::Deferred { .. } => (
+            Run::Deferred { retry_on } => (
                 "deferred",
                 0,
                 0,
-                "Waiting before retrying the server. Local changes were retained.".into(),
+                format!("Next automatic sync retry: {}. Local changes are retained.", retry_on.to_rfc3339()),
             ),
             Run::Failed => (
                 "failed",
                 0,
                 0,
-                "Member synchronization failed. Local changes were retained.".into(),
+                super::business_sync::status(&worker.conn)?["lastError"].as_str().unwrap_or("The sync request could not be confirmed. Local changes are retained.").into(),
             ),
             Run::Blocked => (
                 "blocked",

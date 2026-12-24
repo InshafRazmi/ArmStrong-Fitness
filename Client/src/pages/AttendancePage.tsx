@@ -9,7 +9,7 @@ import { NfcConnectionStatus } from '../components/ui/NfcConnectionStatus';
 import { useNfcAttendance } from "../desktop/NfcAttendanceProvider";
 
 export function AttendancePage() {
-  const { data, recordAttendance, desktop } = useGym();
+  const { data, recordAttendance, desktop,mode } = useGym();
   const nfc = useNfcAttendance();
   const [tab, setTab] = useState<"Members" | "Staff">("Members");
   const [card, setCard] = useState("");
@@ -124,7 +124,7 @@ export function AttendancePage() {
           <p className="reader-instruction">
             Hold your card near the reader to check in or out.
           </p>
-          {desktop && <NfcConnectionStatus reader={nfc?.reader ?? null}/>}
+          {mode==='web' ? <p className="reader-status">Use a keyboard reader or enter a linked card ID below.</p> : desktop && <NfcConnectionStatus reader={nfc?.reader ?? null}/>}
           <form
             className="scan-form"
             onSubmit={(event) => {

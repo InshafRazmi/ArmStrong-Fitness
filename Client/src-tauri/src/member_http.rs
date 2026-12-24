@@ -9,6 +9,9 @@ use super::*;
 pub(crate) const RESPONSE_LIMIT: usize = 256 * 1024;
 const REQUEST_LIMIT: usize = 32 * 1024;
 const MAX_CURSOR: i64 = 9_007_199_254_740_991;
+const READINESS_LIMIT: usize = 4096;
+// Below Render Free's idle interval; normal business replies keep this fresh.
+const READINESS_TTL: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
 // Deliberately no Debug/Serialize: requests contain credentials and member data.
 pub(crate) struct Request {
@@ -54,6 +57,7 @@ pub(crate) struct MemberApi<C> {
     token: String,
     secret: String,
     expires_at: DateTime<Utc>,
+    server_ready: Option<std::time::Instant>,
 }
 impl<C: HttpsExchange> MemberApi<C> {
     pub(crate) fn new(
@@ -97,6 +101,7 @@ impl<C: HttpsExchange> MemberApi<C> {
             token,
             secret,
             expires_at,
+            server_ready: None,
         })
     }
     fn exchange(
@@ -140,11 +145,24 @@ impl<C: HttpsExchange> MemberApi<C> {
         };
         match self.client.send(request) {
             Ok(response) => Ok(response),
-            Err(ExchangeError::InvalidResponse) => Err(RemoteFailure::InvalidResponse),
-            Err(_) => Err(RemoteFailure::Transient {
-                retry_after_seconds: None,
-            }),
+            Err(error) => {
+                if business {
+                    self.server_ready = None;
+                }
+                Err(match error {
+                    ExchangeError::InvalidResponse => RemoteFailure::InvalidResponse,
+                    error => RemoteFailure::Transport(error),
+                })
+            }
         }
+    }
+    fn business_response(
+        &mut self,
+        response: Response,
+    ) -> std::result::Result<Value, RemoteFailure> {
+        let result = business_reply(response);
+        self.server_ready = result.as_ref().ok().map(|_| std::time::Instant::now());
+        result
     }
 }
 
@@ -153,7 +171,8 @@ fn business_reply(response: Response) -> std::result::Result<Value, RemoteFailur
         401 => return Err(RemoteFailure::Authentication),
         403 => return Err(RemoteFailure::Authorization),
         429 | 500..=599 => {
-            return Err(RemoteFailure::Transient {
+            return Err(RemoteFailure::Service {
+                status: response.status,
                 retry_after_seconds: retry_delay(response.retry_after.as_deref()),
             })
         }
@@ -183,6 +202,59 @@ fn business_reply(response: Response) -> std::result::Result<Value, RemoteFailur
     Err(RemoteFailure::BusinessConflict { code: code.into() })
 }
 impl<C: HttpsExchange> super::member_worker::BusinessTransport for MemberApi<C> {
+    fn prepare_business_sync(&mut self) -> std::result::Result<(), RemoteFailure> {
+        if self.expires_at <= Utc::now() {
+            return Err(RemoteFailure::Authentication);
+        }
+        if self
+            .server_ready
+            .is_some_and(|ready| ready.elapsed() < READINESS_TTL)
+        {
+            return Ok(());
+        }
+        // A wakeup carries no account/device credentials or business data.
+        // It proves that this API is responding, never that data is confirmed.
+        let response = self
+            .client
+            .send(Request {
+                method: "GET",
+                url: format!("{}/v2/health", self.scope.server_origin),
+                headers: vec![("accept", "application/json".into())],
+                body: None,
+                response_limit: READINESS_LIMIT,
+            })
+            .map_err(|error| match error {
+                ExchangeError::InvalidResponse => RemoteFailure::ServerNotReady,
+                error => RemoteFailure::Transport(error),
+            })?;
+        if matches!(response.status, 429 | 500..=599) {
+            return Err(RemoteFailure::Service {
+                status: response.status,
+                retry_after_seconds: retry_delay(response.retry_after.as_deref()),
+            });
+        }
+        if response.status != 200
+            || response.body.len() > READINESS_LIMIT
+            || !response
+                .content_type
+                .as_deref()
+                .and_then(|value| value.split(';').next())
+                .is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json"))
+        {
+            return Err(RemoteFailure::ServerNotReady);
+        }
+        let health: Value =
+            serde_json::from_slice(&response.body).map_err(|_| RemoteFailure::ServerNotReady)?;
+        if health["status"] != "ok"
+            || health["service"] != "armstrong-gym-api"
+            || health["protocolVersion"] != 2
+            || health["businessSchemaVersion"] != 12
+        {
+            return Err(RemoteFailure::ServerNotReady);
+        }
+        self.server_ready = Some(std::time::Instant::now());
+        Ok(())
+    }
     fn push_business(&mut self, request: &Value) -> std::result::Result<Value, RemoteFailure> {
         if request["deviceId"] != self.scope.device_id {
             return Err(RemoteFailure::Authorization);
@@ -192,7 +264,7 @@ impl<C: HttpsExchange> super::member_worker::BusinessTransport for MemberApi<C> 
             "/v2/business/push",
             Some(serde_json::to_vec(request).map_err(|_| RemoteFailure::InvalidResponse)?),
         )?;
-        business_reply(response)
+        self.business_response(response)
     }
     fn pull_business(&mut self, after: i64) -> std::result::Result<Value, RemoteFailure> {
         if !(0..=MAX_CURSOR).contains(&after) {
@@ -200,7 +272,7 @@ impl<C: HttpsExchange> super::member_worker::BusinessTransport for MemberApi<C> 
         }
         let response =
             self.exchange("GET", &format!("/v2/business/changes?after={after}"), None)?;
-        business_reply(response)
+        self.business_response(response)
     }
 }
 fn retry_delay(value: Option<&str>) -> Option<u32> {

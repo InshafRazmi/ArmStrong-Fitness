@@ -14,20 +14,21 @@ import { NfcAttendanceProvider } from "./desktop/NfcAttendanceProvider";
 export default function App() {
        const { mode, desktop, toasts, notify } = useGym();
        const native = import.meta.env.VITE_DESKTOP_ONLY === 'true' || mode === 'desktop';
+       const managed = import.meta.env.VITE_WEB_LIVE === 'true' || native || mode === 'web';
        const [authenticated, setAuthenticated] = useState(
               () =>
-                     !native && sessionStorage.getItem("armstrong-demo-auth") === "true",
+                     !managed && sessionStorage.getItem("armstrong-demo-auth") === "true",
        );
        const [page, setPage] = useState<Page>("Dashboard");
        const [selected, setSelected] = useState<Member | null>(null);
-       if (native && !desktop?.authStatus)
+       if (managed && !desktop?.authStatus)
               return <SessionStartup error={desktop?.error} onRetry={desktop ? () => { void desktop.refresh().catch(() => {}); } : undefined}/>;
-       if (native ? desktop?.authStatus?.requiresLogin && !desktop.authStatus.authenticated : !authenticated)
+       if (managed ? desktop?.authStatus?.requiresLogin && !desktop.authStatus.authenticated : !authenticated)
               return <LoginPage onLogin={() => setAuthenticated(true)} />;
-       const visiblePage = pageAllowed(page,desktop?.authStatus) ? page : 'Dashboard';
+       const visiblePage = pageAllowed(page,desktop?.authStatus,mode) ? page : 'Dashboard';
        const content = <PageContent page={visiblePage} navigate={setPage} />;
        const logout = () => {
-              if (native) {
+              if (managed) {
                      setSelected(null);
                      void desktop!.logout().catch(() => notify("Account locked. Offline credential cleanup needs the OS credential store to be unlocked.", "error"));
                      return;
@@ -46,7 +47,7 @@ export default function App() {
                      >
                             {desktop && (
                                    <>
-                                          {!desktop.authStatus?.authenticated && <div
+                                          {native && !desktop.authStatus?.authenticated && <div
                                                  className="foundation-warning"
                                                  role="note"
                                           >
@@ -62,7 +63,7 @@ export default function App() {
                                                  </div>
                                           )}
                                           <p className="foundation-meta">
-                                                 {desktop.snapshot
+                                                 {mode==='web' ? `Live gym data · ${desktop.snapshot?.businessSync?.lastSuccessOn ? 'Updated '+new Date(desktop.snapshot.businessSync.lastSuccessOn).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}) : 'Connecting…'}` : desktop.snapshot
                                                         ? `${desktop.snapshot.pending} pending operations · ${desktop.snapshot.auditCount} audit entries · ${desktop.snapshot.today} (Asia/Colombo)`
                                                         : "Opening SQLite storage…"}{" "}
                                                  <button
@@ -83,9 +84,9 @@ export default function App() {
                             {desktop && !desktop.snapshot ? (
                                    <section className="card form-card">
                                           <h2>
-                                                 {desktop.error
+                                                        {desktop.error
                                                         ? "Storage could not be loaded"
-                                                        : "Opening local storage…"}
+                                                                : mode==='web' ? "Loading gym records…" : "Opening local storage…"}
                                           </h2>
                                           <p>
                                                  No demo records will be
