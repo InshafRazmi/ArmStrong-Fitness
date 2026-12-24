@@ -16,6 +16,7 @@ fn private_config_quotes_data_and_pins_origin_tls_and_deadlines() {
     let client = NativeHttps::new("https://auth.example", "https://api.example");
     let bytes = config(&client, &request()).unwrap();
     let value = String::from_utf8(bytes).unwrap();
+    assert_eq!(deadlines(false), (15, 5));
     for required in [
         "tlsv1.2\n",
         "max-time = 15\n",
@@ -90,12 +91,30 @@ fn business_https_supports_bounded_atomic_groups_without_widening_auth_limits() 
     req.url = "https://api.example/v2/business/push".into();
     req.body = Some(vec![b'a'; 40 * 1024]);
     req.response_limit = crate::business_sync::REQUEST_LIMIT + 8192;
-    assert!(config(&client, &req).is_ok());
+    let value = String::from_utf8(config(&client, &req).unwrap()).unwrap();
+    assert!(value.contains("max-time = 75\n") && value.contains("connect-timeout = 10\n"));
+    assert_eq!(deadlines(true), (75, 10));
     req.body = Some(vec![b'a'; crate::business_sync::REQUEST_LIMIT + 1]);
     assert!(config(&client, &req).is_err());
     req.body = Some(vec![b'a'; 40 * 1024]);
     req.url = "https://auth.example/auth/v1/token?grant_type=password".into();
     assert!(config(&client, &req).is_err());
+}
+#[test]
+fn readiness_can_wait_for_api_wakeup_without_widening_auth_or_body_limits() {
+    let client = NativeHttps::new("https://auth.example", "https://api.example");
+    let mut req = request();
+    req.method = "GET";
+    req.body = None;
+    req.url = "https://api.example/v2/health".into();
+    let value = String::from_utf8(config(&client, &req).unwrap()).unwrap();
+    assert!(value.contains("max-time = 75\n") && value.contains("connect-timeout = 10\n"));
+    req.body = Some(vec![b'a'; 32769]);
+    assert!(config(&client, &req).is_err());
+    req.body = None;
+    req.url = "https://auth.example/v2/health".into();
+    let value = String::from_utf8(config(&client, &req).unwrap()).unwrap();
+    assert!(value.contains("max-time = 15\n") && value.contains("connect-timeout = 5\n"));
 }
 #[cfg(any(windows, target_os = "linux"))]
 #[test]

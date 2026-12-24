@@ -6,6 +6,8 @@ use chrono::{Datelike, Months};
 pub struct RegisterMemberInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_admission_minor: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub admission_fee_minor: Option<i64>,
     pub request_id: String,
     pub name: String,
     pub phone: String,
@@ -60,7 +62,7 @@ pub(super) fn register_member_on(
     tx: &rusqlite::Transaction<'_>,
     input: &RegisterMemberInput,
 ) -> Result<Value> {
-    let admission: i64 = tx
+    let default_admission: i64 = tx
         .query_row(
             "SELECT COALESCE((SELECT amount_minor FROM admission_settings WHERE id=1),0)",
             [],
@@ -69,12 +71,14 @@ pub(super) fn register_member_on(
         .map_err(db_error)?;
     if input
         .expected_admission_minor
-        .is_some_and(|expected| expected != admission)
+        .is_some_and(|expected| expected != default_admission)
     {
         return Err(
             "Admission fee changed. Refresh and review the joining charges before saving.".into(),
         );
     }
+    let admission = input.admission_fee_minor.unwrap_or(default_admission);
+    super::operations::money(admission, false)?;
     // Capture the reviewed package version, duration, price and name together.
     let package = if let Some(plan_id) = &input.plan_id {
         let version = input

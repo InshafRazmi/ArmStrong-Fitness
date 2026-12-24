@@ -76,6 +76,9 @@ struct Mock {
     changes: Vec<Value>,
     drop_reply: bool,
     bad_receipt: bool,
+    prepares: usize,
+    prepare_failure: Option<RemoteFailure>,
+    after_prepare: Option<Box<dyn FnOnce()>>,
     after_push: Option<Box<dyn FnOnce()>>,
     after_pull: Option<Box<dyn FnOnce()>>,
 }
@@ -170,6 +173,9 @@ impl Mock {
             changes: vec![],
             drop_reply: false,
             bad_receipt: false,
+            prepares: 0,
+            prepare_failure: None,
+            after_prepare: None,
             after_push: None,
             after_pull: None,
         }
@@ -190,6 +196,16 @@ impl MemberTransport for Mock {
     }
 }
 impl BusinessTransport for Mock {
+    fn prepare_business_sync(&mut self) -> std::result::Result<(), RemoteFailure> {
+        self.prepares += 1;
+        if let Some(callback) = self.after_prepare.take() {
+            callback();
+        }
+        match self.prepare_failure.take() {
+            Some(failure) => Err(failure),
+            None => Ok(()),
+        }
+    }
     fn push_business(&mut self, request: &Value) -> std::result::Result<Value, RemoteFailure> {
         let prior = self
             .changes
@@ -951,6 +967,7 @@ fn setup_operations(store: &mut Store) -> (String, String) {
     let registration = store
         .register_member(RegisterMemberInput {
             expected_admission_minor: None,
+            admission_fee_minor: None,
             request_id: id(),
             name: "Member".into(),
             phone: "0771234567".into(),
@@ -1486,6 +1503,7 @@ fn business_staff_download_preserves_rates_receipts_payouts_and_refund_guards() 
         .register_member_with_trainer(StaffRegisterInput {
             member: RegisterMemberInput {
                 expected_admission_minor: None,
+                admission_fee_minor: None,
                 request_id: id(),
                 name: "Synthetic training member".into(),
                 phone: "0771234567".into(),
@@ -1663,7 +1681,136 @@ fn business_staff_download_preserves_rates_receipts_payouts_and_refund_guards() 
         .is_err());
 }
 #[test]
-fn business_dropped_response_restart_retries_same_request_and_keeps_outbox_history() {
+fn business_wakeup_failure_retains_queue_and_honors_backoff_before_trying_again() {
+    let subject = id();
+    let gym = id();
+    let mut f = Fixture::new(&subject, &gym, true);
+    f.store
+        .save_member(MemberInput {
+            id: None,
+            version: None,
+            name: "Waiting member".into(),
+            phone: "0771234567".into(),
+            email: "".into(),
+            nfc_id: "".into(),
+        })
+        .unwrap();
+    let before = f.store.snapshot().unwrap();
+    let frozen: String = f
+        .store
+        .conn
+        .query_row(
+            "SELECT request_json FROM business_batches WHERE state='pending'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let mut cloud = Mock::for_store(&f.store, &subject, &gym);
+    cloud.prepare_failure = Some(RemoteFailure::Service {
+        status: 503,
+        retry_after_seconds: Some(60),
+    });
+    let now = Utc::now();
+    assert_eq!(
+        f.store
+            .run_business_sync(&mut cloud, now, Limits::default())
+            .unwrap(),
+        Run::Failed
+    );
+    let after = f.store.snapshot().unwrap();
+    assert_eq!(before["pending"], after["pending"]);
+    assert_eq!(before["auditCount"], after["auditCount"]);
+    assert!(cloud.changes.is_empty());
+    assert!(status(&f.store.conn).unwrap()["lastSuccessOn"].is_null());
+    for manual in [false, true] {
+        assert!(matches!(
+            f.store
+                .run_business_sync_with_retry(
+                    &mut cloud,
+                    now + chrono::Duration::seconds(1),
+                    Limits::default(),
+                    manual
+                )
+                .unwrap(),
+            Run::Deferred { .. }
+        ));
+    }
+    assert_eq!(
+        cloud.prepares, 1,
+        "retry limits must apply before the wakeup request"
+    );
+    assert!(matches!(
+        f.store
+            .run_business_sync(
+                &mut cloud,
+                now + chrono::Duration::seconds(61),
+                Limits::default()
+            )
+            .unwrap(),
+        Run::Complete { .. }
+    ));
+    assert_eq!(cloud.prepares, 2);
+    assert_eq!(cloud.changes.len(), 1);
+    assert_eq!(
+        f.store
+            .conn
+            .query_row("SELECT request_json FROM business_batches", [], |r| r
+                .get::<_, String>(0))
+            .unwrap(),
+        frozen
+    );
+    assert_eq!(f.store.snapshot().unwrap()["pending"], 0);
+}
+
+#[test]
+fn business_wakeup_success_cannot_bypass_staff_logout_or_role_revocation() {
+    for revoke in [
+        "UPDATE metadata SET value='logged-out' WHERE key='native_session_nonce'",
+        "UPDATE users SET active=0",
+    ] {
+        let subject = id();
+        let gym = id();
+        let mut f = Fixture::new(&subject, &gym, true);
+        f.store
+            .conn
+            .execute("UPDATE roles SET name='Reception'", [])
+            .unwrap();
+        let mut cloud = Mock::for_store(&f.store, &subject, &gym);
+        let path = f.path.clone();
+        cloud.after_prepare = Some(Box::new(move || {
+            Connection::open(path).unwrap().execute(revoke, []).unwrap();
+        }));
+        assert!(f
+            .store
+            .run_business_sync_with_retry(&mut cloud, Utc::now(), Limits::default(), true)
+            .is_err());
+        assert_eq!(cloud.prepares, 1);
+        assert!(cloud.changes.is_empty());
+        assert!(status(&f.store.conn).unwrap()["lastSuccessOn"].is_null());
+        assert_eq!(
+            f.store
+                .conn
+                .query_row("SELECT sequence FROM business_cursor WHERE id=1", [], |r| r
+                    .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            f.store
+                .conn
+                .query_row(
+                    "SELECT count(*) FROM business_batches WHERE state='confirmed'",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+            0
+        );
+    }
+}
+
+#[test]
+fn business_dropped_response_restart_manual_retry_keeps_same_request_and_outbox_history() {
     let subject = id();
     let gym = id();
     let mut f = Fixture::new(&subject, &gym, true);
@@ -1679,9 +1826,10 @@ fn business_dropped_response_restart_retries_same_request_and_keeps_outbox_histo
         })
         .unwrap();
     cloud.drop_reply = true;
+    let now = Utc::now();
     assert_eq!(
         f.store
-            .run_business_sync(&mut cloud, Utc::now(), Limits::default())
+            .run_business_sync(&mut cloud, now, Limits::default())
             .unwrap(),
         Run::Failed
     );
@@ -1692,11 +1840,21 @@ fn business_dropped_response_restart_retries_same_request_and_keeps_outbox_histo
     reopened.removal_session = session;
     assert!(matches!(
         reopened
-            .run_business_sync(
-                &mut cloud,
-                Utc::now() + chrono::Duration::seconds(10),
-                Limits::default()
-            )
+            .run_business_sync(&mut cloud, now, Limits::default())
+            .unwrap(),
+        Run::Deferred { .. }
+    ));
+    let frozen: String = reopened
+        .conn
+        .query_row(
+            "SELECT request_json FROM business_batches WHERE state='pending'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(matches!(
+        reopened
+            .run_business_sync_with_retry(&mut cloud, now, Limits::default(), true,)
             .unwrap(),
         Run::Complete { .. }
     ));
@@ -1705,11 +1863,213 @@ fn business_dropped_response_restart_retries_same_request_and_keeps_outbox_histo
     assert_eq!(
         reopened
             .conn
+            .query_row("SELECT request_json FROM business_batches", [], |r| r
+                .get::<_, String>(0))
+            .unwrap(),
+        frozen
+    );
+    let status = status(&reopened.conn).unwrap();
+    assert!(
+        status["lastError"].is_null()
+            && status["retryOn"].is_null()
+            && status["serverRetryOn"].is_null()
+    );
+    assert_eq!(
+        reopened
+            .conn
             .query_row("SELECT count(*) FROM outbox", [], |r| r.get::<_, i64>(0))
             .unwrap(),
         1
     );
 }
+#[test]
+fn business_server_retry_limit_survives_restart_and_manual_retry_cannot_bypass_it() {
+    let subject = id();
+    let gym = id();
+    let mut f = Fixture::new(&subject, &gym, true);
+    let now = Utc::now();
+    record_failure(
+        &mut f.store,
+        RemoteFailure::Service {
+            status: 429,
+            retry_after_seconds: Some(120),
+        },
+        None,
+        now,
+    )
+    .unwrap();
+    let expected = now + chrono::Duration::seconds(120);
+    let sync = status(&f.store.conn).unwrap();
+    assert_eq!(sync["retryOn"], expected.to_rfc3339());
+    assert_eq!(sync["serverRetryOn"], expected.to_rfc3339());
+    assert!(sync["lastError"].as_str().unwrap().contains("HTTP 429"));
+    let mut reopened = Store::open(&f.path).unwrap();
+    reopened.removal_session = f.store.removal_session.clone();
+    let mut cloud = Mock::for_store(&reopened, &subject, &gym);
+    for manual in [false, true] {
+        assert_eq!(
+            reopened
+                .run_business_sync_with_retry(
+                    &mut cloud,
+                    now + chrono::Duration::seconds(1),
+                    Limits::default(),
+                    manual
+                )
+                .unwrap(),
+            Run::Deferred { retry_on: expected }
+        );
+        assert!(cloud.changes.is_empty());
+    }
+    assert!(matches!(
+        reopened
+            .run_business_sync_with_retry(
+                &mut cloud,
+                expected + chrono::Duration::seconds(1),
+                Limits::default(),
+                true
+            )
+            .unwrap(),
+        Run::Yielded { .. }
+    ));
+    // The first bounded run finishes the fresh computer's initial download.
+    assert!(matches!(
+        reopened
+            .run_business_sync(
+                &mut cloud,
+                expected + chrono::Duration::seconds(1),
+                Limits::default()
+            )
+            .unwrap(),
+        Run::Complete { .. }
+    ));
+    let sync = status(&reopened.conn).unwrap();
+    assert!(
+        sync["lastError"].is_null() && sync["retryOn"].is_null() && sync["serverRetryOn"].is_null()
+    );
+}
+
+#[test]
+fn business_automatic_retry_caps_at_one_minute_and_preserves_safe_failure_categories() {
+    let subject = id();
+    let gym = id();
+    let mut f = Fixture::new(&subject, &gym, true);
+    let now = Utc::now();
+    for _ in 0..12 {
+        record_failure(
+            &mut f.store,
+            RemoteFailure::Transport(crate::member_http::ExchangeError::Dns),
+            None,
+            now,
+        )
+        .unwrap();
+    }
+    let sync = status(&f.store.conn).unwrap();
+    assert_eq!(
+        sync["retryOn"],
+        (now + chrono::Duration::seconds(60)).to_rfc3339()
+    );
+    assert!(sync["lastError"].as_str().unwrap().contains("DNS"));
+    assert!(sync["serverRetryOn"].is_null());
+    let mut cloud = Mock::for_store(&f.store, &subject, &gym);
+    assert!(matches!(
+        f.store
+            .run_business_sync(
+                &mut cloud,
+                now + chrono::Duration::seconds(59),
+                Limits::default()
+            )
+            .unwrap(),
+        Run::Deferred { .. }
+    ));
+    assert!(matches!(
+        f.store
+            .run_business_sync(
+                &mut cloud,
+                now + chrono::Duration::seconds(61),
+                Limits::default()
+            )
+            .unwrap(),
+        Run::Yielded { .. }
+    ));
+    assert!(matches!(
+        f.store
+            .run_business_sync(
+                &mut cloud,
+                now + chrono::Duration::seconds(61),
+                Limits::default()
+            )
+            .unwrap(),
+        Run::Complete { .. }
+    ));
+    assert!(status(&f.store.conn).unwrap()["lastError"].is_null());
+}
+
+#[test]
+fn business_manual_retry_preserves_staff_identity_and_conflict_review_guards() {
+    let subject = id();
+    let gym = id();
+    let mut f = Fixture::new(&subject, &gym, true);
+    f.store
+        .conn
+        .execute("UPDATE roles SET name='Reception'", [])
+        .unwrap();
+    let tx = f.store.conn.transaction().unwrap();
+    capture(&tx).unwrap();
+    tx.commit().unwrap();
+    let batch: String = f
+        .store
+        .conn
+        .query_row(
+            "SELECT id FROM business_batches ORDER BY ordinal LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let now = Utc::now();
+    record_failure(
+        &mut f.store,
+        RemoteFailure::Transport(crate::member_http::ExchangeError::Timeout),
+        Some(&batch),
+        now,
+    )
+    .unwrap();
+    let mut cloud = Mock::for_store(&f.store, &subject, &gym);
+    cloud.subject = id();
+    assert!(f
+        .store
+        .run_business_sync_with_retry(&mut cloud, now, Limits::default(), true)
+        .is_err());
+    cloud.subject = subject;
+    record_failure(
+        &mut f.store,
+        RemoteFailure::BusinessConflict {
+            code: "business_revision_conflict".into(),
+        },
+        Some(&batch),
+        now,
+    )
+    .unwrap();
+    assert_eq!(
+        f.store
+            .run_business_sync_with_retry(&mut cloud, now, Limits::default(), true)
+            .unwrap(),
+        Run::Blocked
+    );
+    assert!(cloud.changes.is_empty());
+    assert!(f.store.preview_business_retry(&batch).is_err());
+    f.store
+        .conn
+        .execute(
+            "UPDATE metadata SET value='logged-out' WHERE key='native_session_nonce'",
+            [],
+        )
+        .unwrap();
+    assert!(f
+        .store
+        .run_business_sync_with_retry(&mut cloud, now, Limits::default(), true)
+        .is_err());
+}
+
 #[test]
 fn business_mismatched_receipt_and_logout_during_io_cannot_acknowledge() {
     let subject = id();

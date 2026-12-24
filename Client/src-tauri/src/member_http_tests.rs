@@ -1,6 +1,6 @@
 // Real adapter/SQLite with an HTTP mock. No TLS or live backend evidence.
 use super::*;
-use crate::member_worker::{Limits, Run};
+use crate::member_worker::{BusinessTransport, Limits, Run};
 use std::collections::VecDeque;
 
 struct HttpMock {
@@ -48,6 +48,152 @@ fn receipt(request: &Value) -> Value {
 }
 fn page() -> Value {
     json!({"protocolVersion":1,"after":0,"nextCursor":0,"hasMore":false,"changes":[]})
+}
+fn health() -> Value {
+    json!({"status":"ok","service":"armstrong-gym-api","protocolVersion":2,"businessSchemaVersion":12,"accountPolicyVersion":1,"memberCardReuseVersion":1})
+}
+
+#[test]
+fn readiness_wakeup_has_no_credentials_is_cached_and_rechecks_after_idle() {
+    let mut client = api(vec![
+        Ok(response(200, health())),
+        Ok(response(200, health())),
+    ]);
+    client.prepare_business_sync().unwrap();
+    client.prepare_business_sync().unwrap();
+    assert_eq!(client.client.requests.len(), 1);
+    let request = &client.client.requests[0];
+    assert_eq!(request.method, "GET");
+    assert_eq!(request.url, "https://api.example/v2/health");
+    assert_eq!(request.headers, vec![("accept", "application/json".into())]);
+    assert!(request.body.is_none());
+    assert_eq!(request.response_limit, READINESS_LIMIT);
+    client.server_ready = Some(std::time::Instant::now() - READINESS_TTL);
+    client.prepare_business_sync().unwrap();
+    assert_eq!(client.client.requests.len(), 2);
+    client.expires_at = Utc::now() - chrono::Duration::seconds(1);
+    assert!(matches!(
+        client.prepare_business_sync(),
+        Err(RemoteFailure::Authentication)
+    ));
+    assert_eq!(client.client.requests.len(), 2);
+}
+
+#[test]
+fn business_replies_keep_readiness_fresh_and_connection_failure_requires_wakeup_again() {
+    let mut client = api(vec![
+        Ok(response(200, health())),
+        Ok(response(200, json!({}))),
+        Err(ExchangeError::Timeout),
+        Ok(response(200, health())),
+    ]);
+    client.prepare_business_sync().unwrap();
+    client.server_ready = Some(std::time::Instant::now() - READINESS_TTL);
+    client.pull_business(0).unwrap();
+    client.prepare_business_sync().unwrap();
+    assert_eq!(
+        client.client.requests.len(),
+        2,
+        "active sync must not add a health request every run"
+    );
+    assert!(matches!(
+        client.pull_business(0),
+        Err(RemoteFailure::Transport(ExchangeError::Timeout))
+    ));
+    assert!(client.server_ready.is_none());
+    client.prepare_business_sync().unwrap();
+    assert_eq!(client.client.requests.len(), 4);
+    assert!(client.client.requests[3].url.ends_with("/v2/health"));
+}
+
+#[test]
+fn readiness_rejects_loading_pages_redirects_wrong_services_and_incompatible_protocols() {
+    let mut replies = vec![
+        response(302, health()),
+        response(401, health()),
+        response(403, health()),
+    ];
+    for field in [
+        "status",
+        "service",
+        "protocolVersion",
+        "businessSchemaVersion",
+    ] {
+        let mut body = health();
+        body[field] = json!("unexpected");
+        replies.push(response(200, body));
+    }
+    let mut html = response(200, Value::Null);
+    html.content_type = Some("text/html".into());
+    html.body = b"private provider loading page".to_vec();
+    replies.push(html);
+    let mut oversized = response(200, health());
+    oversized.body = vec![b' '; READINESS_LIMIT + 1];
+    replies.push(oversized);
+    let mut malformed = response(200, health());
+    malformed.body = b"private provider error, credentials".to_vec();
+    replies.push(malformed);
+    for reply in replies {
+        let mut client = api(vec![Ok(reply), Ok(response(200, health()))]);
+        let error = client.prepare_business_sync().unwrap_err();
+        assert!(matches!(error, RemoteFailure::ServerNotReady));
+        assert!(!format!("{error:?}").contains("private"));
+        assert!(client.server_ready.is_none());
+        client.prepare_business_sync().unwrap();
+        assert_eq!(
+            client.client.requests.len(),
+            2,
+            "failed readiness must not be cached"
+        );
+    }
+}
+
+#[test]
+fn readiness_outages_preserve_safe_http_and_network_categories_and_retry_limits() {
+    for status in [429, 500, 503, 504] {
+        let mut reply = response(status, Value::Null);
+        reply.retry_after = Some("120".into());
+        reply.body = b"private provider error".to_vec();
+        let mut client = api(vec![Ok(reply)]);
+        assert!(
+            matches!(client.prepare_business_sync(), Err(RemoteFailure::Service {status: actual, retry_after_seconds: Some(120)}) if actual == status)
+        );
+        assert!(client.server_ready.is_none());
+    }
+    for error in [
+        ExchangeError::Dns,
+        ExchangeError::Connection,
+        ExchangeError::Timeout,
+        ExchangeError::Tls,
+    ] {
+        let mut client = api(vec![Err(error)]);
+        assert!(
+            matches!(client.prepare_business_sync(), Err(RemoteFailure::Transport(actual)) if actual == error)
+        );
+        assert!(client.server_ready.is_none());
+    }
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+#[test]
+#[ignore = "Public API wakeup requires internet; uses no account credentials or business data"]
+fn real_pre_sync_wakeup_reaches_public_api_without_account_credentials() {
+    let origin = "https://armstrong-fitness.onrender.com";
+    let native =
+        crate::native_https::NativeHttps::new("https://pxhnvhiaesapykivsopa.supabase.co", origin);
+    let mut client = MemberApi::new(
+        native,
+        SyncScope::new(origin, &id(), &id()).unwrap(),
+        id(),
+        "unused-readiness-probe".into(),
+        "a".repeat(64),
+        Utc::now() + chrono::Duration::minutes(5),
+    )
+    .unwrap();
+    client
+        .prepare_business_sync()
+        .unwrap_or_else(|error| panic!("Public API readiness failed: {error:?}"));
+    client.prepare_business_sync().unwrap();
 }
 
 #[test]
@@ -154,13 +300,27 @@ fn http_mock_access_denials_and_outages_do_not_parse_provider_payloads() {
         assert!(if transient {
             matches!(
                 result,
-                Err(RemoteFailure::Transient {
-                    retry_after_seconds: None
-                })
+                Err(RemoteFailure::Transport(category)) if category == error
             )
         } else {
             matches!(result, Err(RemoteFailure::InvalidResponse))
         });
+    }
+}
+
+#[test]
+fn business_outages_preserve_status_and_retry_without_provider_details() {
+    for status in [429, 500, 502, 503, 504] {
+        let mut reply = response(status, Value::Null);
+        reply.content_type = Some("text/html".into());
+        reply.body = b"private provider error, token, SQL, credentials".to_vec();
+        reply.retry_after = Some("120".into());
+        let error = business_reply(reply).unwrap_err();
+        assert!(
+            matches!(error, RemoteFailure::Service { status: actual, retry_after_seconds: Some(120) } if actual == status)
+        );
+        let diagnostic = format!("{error:?}");
+        assert!(!diagnostic.contains("private") && !diagnostic.contains("credentials"));
     }
 }
 

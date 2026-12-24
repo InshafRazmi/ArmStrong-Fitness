@@ -9,6 +9,7 @@ import armLogo from '../img/ArmLogo.png';
 export function LoginPage({ onLogin }: { onLogin: () => void }) {
        const { mode, desktop } = useGym();
        const native = import.meta.env.VITE_DESKTOP_ONLY === 'true' || mode === "desktop";
+       const managed = import.meta.env.VITE_WEB_LIVE === 'true' || native || mode === 'web';
        const [username, setUsername] = useState("");
        const [password, setPassword] = useState("");
        const [show, setShow] = useState(false);
@@ -18,7 +19,7 @@ export function LoginPage({ onLogin }: { onLogin: () => void }) {
               event.preventDefault();
               if (loading) return;
               setError("");
-              if (native) {
+              if (managed) {
                      setLoading(true);
                      try { await desktop!.login(username, password); setPassword(""); onLogin(); }
                      catch (error) { setPassword(""); setError(errorText(error)); }
@@ -57,16 +58,16 @@ export function LoginPage({ onLogin }: { onLogin: () => void }) {
                                    Sign in to manage members, attendance and
                                    daily operations.
                             </p>
-                            {native && <p role="status">{desktop?.authStatus?.reason}</p>}
+                            {managed && <p role="status">{desktop?.authStatus?.reason}</p>}
                             <form onSubmit={event => void submit(event)}>
                                    <label>
-                                          <span>{native ? "Email" : "Username"}</span>
+                                          <span>{managed ? "Email" : "Username"}</span>
                                           <div className="login-input">
                                                  <Icon name="users" size={17} />
                                                  <input
                                                         autoFocus
                                                         autoComplete="username"
-                                                        type={native ? "email" : "text"}
+                                                        type={managed ? "email" : "text"}
                                                         required
                                                         disabled={loading}
                                                         maxLength={254}
@@ -78,7 +79,7 @@ export function LoginPage({ onLogin }: { onLogin: () => void }) {
                                                                );
                                                                setError("");
                                                         }}
-                                                        placeholder={native ? "Account email" : "Enter username"}
+                                                        placeholder={managed ? "Account email" : "Enter username"}
                                                  />
                                           </div>
                                    </label>
@@ -126,7 +127,7 @@ export function LoginPage({ onLogin }: { onLogin: () => void }) {
                                    )}
                                    <button
                                           className="login-submit"
-                                          disabled={loading || (native && !desktop?.authStatus?.configured)}
+                                          disabled={loading || (managed && !desktop?.authStatus?.configured)}
                                    >
                                           {loading ? "Signing in…" : "Sign in"}
                                           <i>→</i>
@@ -144,16 +145,16 @@ export function LoginPage({ onLogin }: { onLogin: () => void }) {
                             <div className="login-security">
                                    <span>●</span>
                                    <div>
-                                          <b>{native ? "VERIFIED ACCOUNT ACCESS" : "OFFLINE-READY ACCESS"}</b>
+                                          <b>{managed ? "VERIFIED ACCOUNT ACCESS" : "OFFLINE-READY ACCESS"}</b>
                                           <small>
-                                                 {native ? "Internet access is required for first sign-in. After verification, this computer can unlock offline for up to seven days. Signing out removes offline access." : "Your local gym data remains available securely on this device."}
+                                                 {mode==='web' ? "Sign in with your approved gym account. Internet access is required to load and save records." : native ? "Internet access is required for first sign-in. After verification, this computer can unlock offline for up to seven days. Signing out removes offline access." : "Your local gym data remains available securely on this device."}
                                           </small>
                                    </div>
                             </div>
                             {native && <details className="computer-registration"><summary><Icon name="settings" size={18}/><span>Computer registration<small>Setup and troubleshooting</small></span><span className="registration-chevron" aria-hidden="true">⌄</span></summary><div className="computer-registration-body"><DevicePreparation/></div></details>}
                      </section>
                      <footer className="login-footer">
-                            ARMSTRONG FITNESS · MATALE <span>•</span> DESKTOP
+                            ARMSTRONG FITNESS · MATALE <span>•</span> {mode==='web'?'WEB':'DESKTOP'}
                             MANAGEMENT v{version}
                      </footer>
               </div>

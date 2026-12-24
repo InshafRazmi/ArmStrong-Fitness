@@ -6,7 +6,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { databaseOptions } from '../src/database.ts';
-import { GymService } from '../src/business-service.ts';
+import { commitBusiness } from '../src/business-commit.ts';
 import { digest, parseBatch } from '../src/business-protocol.ts';
 import { safeFailure, supabaseTestConfig } from './support/supabase-config.ts';
 
@@ -25,19 +25,11 @@ test('real PostgreSQL accepts native member card reuse, exact retries and retain
     await db.query("INSERT INTO armstrong.staff(gym_id,user_id,display_name,role) VALUES($1,$2,'Synthetic administrator','Administrator')", [gym, actor]);
     await db.query('INSERT INTO armstrong.devices(gym_id,id,secret_sha256,can_write) VALUES($1,$2,$3,true)', [gym, device, createHash('sha256').update(secret).digest('hex')]);
     const scope = { gymId: gym, userId: actor, deviceId: device, deviceSecret: secret };
-    // Bypass only Auth/account discovery; exercise this release's complete
-    // business service, SQL validation, immutable journal and receipt path.
-    class FixtureService extends GymService {
-      protected override async transaction(_scope: any, _write: boolean, run: (db: any, role: string, gymId: string, email: string) => Promise<unknown>) {
-        return run(db, 'Administrator', gym, 'synthetic@example.invalid');
-      }
-    }
-    const service = new FixtureService({ connect: async () => { throw new Error('Unexpected separate connection'); } });
     stage = 'native batches and idempotent retries';
     for (const batch of batches) {
-      const receipt = await service.pushBusiness(scope, batch) as {requestSha256: string};
+      const receipt = await commitBusiness(db, scope, 'Administrator', gym, 'synthetic@example.invalid', batch);
       assert.equal(receipt.requestSha256, digest(batch));
-      assert.deepEqual(await service.pushBusiness(scope, batch), receipt);
+      assert.deepEqual(await commitBusiness(db, scope, 'Administrator', gym, 'synthetic@example.invalid', batch), receipt);
       await db.query('SET CONSTRAINTS ALL IMMEDIATE');
       await db.query('SET CONSTRAINTS ALL DEFERRED');
     }

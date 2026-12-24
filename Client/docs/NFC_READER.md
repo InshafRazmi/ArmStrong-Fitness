@@ -25,6 +25,8 @@ profiles, history or pending sync requests. Deploy the matching server validatio
 and upgrade all desktops sharing the gym before reusing a deleted member's card.
 Older desktops cannot open a schema-13 database. No PostgreSQL schema change is
 required. The existing v0.1.19 installer predates this correction.
+Published [Windows v0.1.20](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.20)
+includes the correction, and live API health confirms `memberCardReuseVersion: 1`.
 
 ## Attendance scanning
 

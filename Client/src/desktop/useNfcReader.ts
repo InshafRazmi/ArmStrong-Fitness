@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { nfcReaderSnapshot, type NfcReaderSnapshot } from './api'
+import { isDesktop, nfcReaderSnapshot, type NfcReaderSnapshot } from './api'
 import { createNfcReaderHub, type NfcScan, type NfcReaderRole } from './nfc-reader'
 import { errorText } from './DesktopGymProvider'
 
@@ -14,6 +14,7 @@ export function useNfcReader(enabled: boolean, onCard?: (scan: NfcScan) => Promi
   callback.current = onCard
   useEffect(() => {
     if (!enabled) return
+    try { if(!isDesktop())return } catch { return }
     return reader.subscribe(setSnapshot, scan => callback.current?.(scan) ?? true, role)
   }, [enabled, role])
   return enabled ? snapshot : null

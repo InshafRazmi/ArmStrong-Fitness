@@ -6,6 +6,7 @@ import { isDesktop } from './desktop/api'
 import './styles.css'
 import './search.css'
 import './desktop/foundation.css'
+import './workspace.css'
 
 async function start() {
   let content
@@ -16,6 +17,10 @@ async function start() {
       : <div className="foundation-warning" role="alert">The desktop connection is unavailable. Close and reopen ArmStrong Fitness. Gym records remain locked.</div>
   }
   else if (nativeRuntime) content = <DesktopGymProvider><App /></DesktopGymProvider>
+  else if(import.meta.env.VITE_WEB_LIVE==='true') {
+    const { WebGymProvider }=await import('./web/WebGymProvider')
+    content=<WebGymProvider><App /></WebGymProvider>
+  }
   else {
     // Browser storage/seeds/simulated sync are loaded only by the demo entry path.
     const { GymProvider } = await import('./context/BrowserGymProvider')

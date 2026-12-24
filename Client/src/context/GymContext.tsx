@@ -48,7 +48,7 @@ export interface DesktopData {
   reportSummary: (range: ReportRange) => Promise<ReportSummary>
 }
 export interface GymContextValue {
-  mode: 'browser' | 'desktop'
+  mode: 'browser' | 'desktop' | 'web'
   desktop?: DesktopData
   data: GymData
   online: boolean

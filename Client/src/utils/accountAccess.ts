@@ -5,7 +5,8 @@ export function administratorAccess(auth?: DesktopAuthStatus | null): boolean {
   return !auth?.requiresLogin || (auth.authenticated && auth.role === 'Administrator')
 }
 
-export function pageAllowed(page: Page, auth?: DesktopAuthStatus | null): boolean {
+export function pageAllowed(page: Page, auth?: DesktopAuthStatus | null, mode?: string): boolean {
+  if(mode==='web'&&!['Dashboard','Members','NFC Attendance','Payments'].includes(page))return false
   return administratorAccess(auth) || ['Dashboard', 'Members', 'NFC Attendance', 'Payments', 'Settings'].includes(page)
 }
 

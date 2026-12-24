@@ -29,6 +29,59 @@ schema stays 12. Website schema/migrations are excluded from this release.
 
 Audit date: 2026-10-03. This file was created **before application/schema changes** from the actual code. The baseline and implementation target are distinguished below. This is a local persistence contract; it does not approve a synchronization topology, admission policy or authentication design.
 
+## Deleted-member NFC reuse — 2026-10-18
+
+Native migration `013_member_card_reuse.sql` replaces the global profile NFC
+unique constraint with case-insensitive insert/update checks excluding permanent
+`member_deletions`. The rebuilt `members` table retains every row, ID, version,
+archive actor, card value and existing trigger behavior. A lookup index supports
+NFC checks. Current and archived-but-not-deleted profiles still reserve their
+card; `nfc_cards` and cross-category active-card indexes/triggers remain in force.
+Integrity checks also reject duplicate cards among undeleted profiles after sync.
+
+Deleted profiles stay immutable, including their historical NFC number. Their
+revoked card links and all attendance, payment, membership and audit references
+retain the original owner. Previous deletions become reusable on upgrade without
+rewriting rows or frozen synchronization envelopes. Backup validation recognizes
+schema 13 and still accepts older backups through isolated migration.
+
+The server business validator uses the same deletion-aware reservation rule;
+native/server row contracts, protocol 2 and PostgreSQL schema remain unchanged.
+Release the matching API code and upgrade every sharing desktop before reuse;
+schema-12 desktops retain the old profile-wide uniqueness constraint.
+
+## Hosted website commands — 2026-10-16
+
+Server migration 13 adds private `web_writers` (one gym to one server-owned
+journal device) and append-only `web_operations` (gym/request/verified actor,
+original command and exact result). They reference existing gym/staff/device
+identities. RLS is enabled and public/Auth access is revoked. The restricted
+runtime receives only required reads/inserts and the private `web_writer`
+function; it cannot approve staff or read the account-policy table.
+
+Either approved application role initializes the website writer on first web
+sign-in; an Administrator need not sign in first. Browsers cannot impersonate a
+desktop device. Its unknown random proof and `can_write=false` prevent use as a
+desktop writer. Revoking its device disables future website writes. Website
+requests derive one active gym and the current private account role from verified
+Auth identity, then take the existing gym lock and recheck access. High-level
+member/payment/renewal/attendance commands generate server-side effects, use the
+same complete-state validator, and append existing business operations/changes
+atomically with their web replay receipt. Native sync sees those normal batches.
+No browser can submit SQL, raw rows, actor authority or a device proof.
+
+The browser reads an explicitly role-filtered snapshot; Standard responses omit
+payroll, inventory, sales, expenses and private audit contents. No live data is
+silently replaced with browser seeds or persisted as a separate browser ledger.
+This map precedes applying migration 13 to a database. Production activation is
+separate from rolled-back test-fixture verification and local source changes.
+
+Migration 14 replaces only private desktop enrollment behavior: either approved
+account can register a fresh device proof. It preserves existing staff/device
+relationships, revocation, read-only grants, reset recovery and business rows.
+Role permissions remain enforced for every native and server command. Initial
+native history download still precedes Standard-user business writes.
+
 ## Existing members and opening dues — 2026-10-11
 
 Reuse schema 12 without changing native/server table contracts. An authenticated
@@ -590,7 +643,7 @@ UUID text keys are used for command-created records; migrated card links retain 
 | --- | --- | --- |
 | Plans, members, subscriptions | Existing tables above | Retain IDs, prices, versions, dates, audit and pending outbox rows. Add period-by-plan/date and audit/entity/time/outbox/time indexes. A subscription is the existing explicit `membership_periods` record, not a newly invented automatic renewal. |
 | NFC assignment history: `nfc_cards` | `id PK`, `member_id FK`, `uid`, `assigned_at`, nullable `revoked_at` | Unique active UID (NOCASE) and unique active member using partial indexes; member/date index. `members.nfc_id` remains the current-card compatibility projection. Transactional DB triggers open/close historical links when it changes, including migration of current assignments. No deletion of past links. |
-| `attendance` | `id PK`, `member_id FK`, optional `card_id FK nfc_cards`, `member_name`, `card_uid`, `kind`, `source`, `business_on`, `occurred_at`, optional `voids_id FK attendance UNIQUE` | NFC/manual source; check-in/out kind; index `(member_id,business_on,occurred_at)` and business date. Native toggle uses last event on the same business day in the write transaction. UID is a historical snapshot. Recording is logging, not an approved admission decision. A two-second duplicate-scan window protects HID repeats. A DB trigger validates card/member/UID ownership. |
+| `attendance` | `id PK`, `member_id FK`, optional `card_id FK nfc_cards`, `member_name`, `card_uid`, `kind`, `source`, `business_on`, `occurred_at`, optional `voids_id FK attendance UNIQUE` | NFC/manual source; check-in/out kind; index `(member_id,business_on,occurred_at)` and business date. Native toggle uses last event on the same business day in the write transaction. UID is a historical snapshot. Recording is logging, not an approved admission decision. A two-minute guard from the person's latest saved NFC event prevents repeat taps across restarts and midnight; ignored taps do not extend it. A DB trigger validates card/member/UID ownership. |
 | `payments` | `id PK`, `member_id FK`, `member_name`, `amount_minor`, `method`, `business_on`, `created_at`, `actor`, optional `reverses_id FK payments UNIQUE` | Positive integer amount, Cash/Card/Transfer. Member/date and business-date indexes. Standalone received amounts: the current form has **no invoice, amount-due or subscription selection**. No automatic renewal or fabricated paid invoice/printed receipt. |
 | `invoices` (reserved, no current entry UI) | `id PK`, optional `member_id FK`, optional `membership_period_id FK UNIQUE`, optional `sale_id FK UNIQUE`, `amount_minor`, `issued_on`, `created_at` | Period/sale relationships mutually exclusive; membership invoices require a member. Invoice balances derive from allocations. No automatic invoices until billing/receipt policy is decided. |
 | `payment_allocations` (reserved) | `id PK`, `payment_id FK`, `invoice_id FK`, `amount_minor`; unique `(payment_id,invoice_id)` | Positive integer amount; invoice/payment indexes. Amount/member ownership limits enforced by triggers; no allocation command/UI in this milestone. Partial payments/debt remain a separate decision. |

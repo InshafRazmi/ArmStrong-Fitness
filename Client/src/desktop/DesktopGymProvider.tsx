@@ -43,7 +43,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
     syncRunning.current = true; setSyncing(true)
     try {
       await api.desktopRenewSession()
-      const outcome = await api.synchronizeMembers()
+      const outcome = await api.synchronizeMembers(manual)
       if (outcome.state === 'failed' || outcome.state === 'blocked') setSyncFailed(true)
       else if (outcome.state === 'complete' || outcome.state === 'yielded') setSyncFailed(false)
       if (manual) notify(outcome.reason, outcome.state === 'complete' ? 'success' : outcome.state === 'failed' || outcome.state === 'blocked' ? 'error' : 'info')
@@ -181,7 +181,7 @@ export function DesktopGymProvider({ children }: { children: ReactNode }) {
       },
     },
     addMember: async member => {
-      const result = await api.registerMemberWithTrainer({gender: member.gender ?? null, trainerId: member.trainerId ?? null, trainerVersion: member.trainerVersion ?? null, member: { expectedAdmissionMinor: member.expectedAdmissionMinor, requestId: member.requestId, name: member.name, phone: member.phone, email: member.email, nfcId: member.nfcId, planId: member.planId, planVersion: member.planVersion, startsOn: member.startsOn } })
+      const result = await api.registerMemberWithTrainer({gender: member.gender ?? null, trainerId: member.trainerId ?? null, trainerVersion: member.trainerVersion ?? null, member: { expectedAdmissionMinor: member.expectedAdmissionMinor, admissionFeeMinor: member.admissionFeeMinor, requestId: member.requestId, name: member.name, phone: member.phone, email: member.email, nfcId: member.nfcId, planId: member.planId, planVersion: member.planVersion, startsOn: member.startsOn } })
       notify('Member and joining charges saved. Unpaid amounts are due to pay.')
       await afterCommit()
       return result.id

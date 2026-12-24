@@ -38,5 +38,5 @@ export function MemberTable({ rows, columns, snapshot, today, empty, onReceive, 
       <MemberActionsMenu name={member.name} archived={member.active === false} onEdit={() => onEdit(member)} onHistory={snapshot ? () => onHistory(member) : undefined} onDelete={snapshot && allowRemoval ? () => onDelete(member) : undefined}/>
     </div>
   }
-  return <div className="card table-card members-table"><table><thead><tr>{visible.map(column => <th key={column.key} scope="col">{column.label}</th>)}</tr></thead><tbody>{rows.map(member => <tr key={member.id}>{visible.map(column => <td key={column.key} data-column={column.key}>{content(column.key,member)}</td>)}</tr>)}</tbody></table>{!rows.length && <p className="foundation-empty">{empty}</p>}</div>
+  return <div className="card table-card members-table"><table><thead><tr>{visible.map(column => <th key={column.key} scope="col">{column.label}</th>)}</tr></thead><tbody>{rows.map(member => <tr key={member.id}>{visible.map(column => <td key={column.key} data-column={column.key} data-label={column.label}>{content(column.key,member)}</td>)}</tr>)}</tbody></table>{!rows.length && <p className="foundation-empty">{empty}</p>}</div>
 }

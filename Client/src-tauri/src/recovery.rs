@@ -99,6 +99,14 @@ impl<T: super::member_worker::BusinessTransport> super::member_worker::MemberTra
 impl<T: super::member_worker::BusinessTransport> super::member_worker::BusinessTransport
     for RecoveryTransport<'_, T>
 {
+    fn prepare_business_sync(
+        &mut self,
+    ) -> std::result::Result<(), super::member_worker::RemoteFailure> {
+        self.check()?;
+        let result = self.inner.prepare_business_sync();
+        self.check()?;
+        result
+    }
     fn push_business(
         &mut self,
         request: &Value,
@@ -164,7 +172,7 @@ impl InitialProfileRecovery {
             }
             Err(_) => return Err("Profile recovery could not verify the original server refusal. The original database is unchanged; retry online.".into()),
         }
-        isolated.conn.execute("DELETE FROM metadata WHERE key IN ('business_last_error','business_retry_on','business_failures')", []).map_err(db_error)?;
+        isolated.conn.execute("DELETE FROM metadata WHERE key IN ('business_last_error','business_retry_on','business_server_retry_on','business_failures')", []).map_err(db_error)?;
         for _ in 0..25 {
             cancelled()?;
             match isolated.run_business_sync(&mut fenced, Utc::now(), Limits { pushes: 10, pages: 5 })? {
@@ -220,7 +228,7 @@ impl InitialProfileRecovery {
                 Ok(())
             },
             |conn| {
-                conn.execute("DELETE FROM metadata WHERE key IN ('restore_requires_reconciliation','business_initial_download','business_initial_profile_received','business_last_error','business_retry_on','business_failures')", []).map_err(db_error)?;
+                conn.execute("DELETE FROM metadata WHERE key IN ('restore_requires_reconciliation','business_initial_download','business_initial_profile_received','business_last_error','business_retry_on','business_server_retry_on','business_failures')", []).map_err(db_error)?;
                 conn.execute("INSERT INTO metadata VALUES('business_initial_download_complete','1') ON CONFLICT(key) DO UPDATE SET value='1'", []).map_err(db_error)?;
                 record(conn, "recover initial gym profile", &self.input.batch_id, None, Some(self.original_request.to_string()), saved_result)
             },

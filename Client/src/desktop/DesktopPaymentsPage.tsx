@@ -29,9 +29,9 @@ function nextTrainingStart(snapshot: Snapshot, memberId: string) {
   return periods.find(p=>p.startsOn<=snapshot.today && p.endsOn>=snapshot.today)?.startsOn ?? periods.find(p=>p.startsOn>snapshot.today)?.startsOn ?? snapshot.today
 }
 export function DesktopPaymentsPage({ receiveFor, renewFor, onClose }: { receiveFor?: string; renewFor?: string; onClose?: () => void } = {}) {
-  const { desktop } = useGym()
+  const { mode, desktop } = useGym()
   const native = desktop!.snapshot!
-  const administrator = administratorAccess(desktop?.authStatus)
+  const administrator = mode !== 'web' && administratorAccess(desktop?.authStatus)
   const [workflow, setWorkflow] = useState<Workflow | null>(null)
   // Capture expected plan version/history at open, so a refresh cannot silently change the agreed renewal.
   const [base, setBase] = useState<Snapshot | null>(null)

@@ -17,6 +17,7 @@ import { colomboToday, membershipEndDate } from '../utils/membership';
 import { filterMembers, type SortDirection } from '../utils/reception';
 import { useNfcReader } from '../desktop/useNfcReader';
 import { administratorAccess } from '../utils/accountAccess';
+import { minorUnits } from '../desktop/api';
 
 const blank = {
        name: "",
@@ -30,6 +31,8 @@ const blank = {
        durationMonths: 0,
        startsOn: "",
        nfcId: "",
+       admissionFeeLkr: "",
+       admissionDefaultMinor: 0,
        trainerId: "",
        trainerVersion: null as number | null,
 };
@@ -43,7 +46,7 @@ export function MembersPage() {
        const [columnsError, setColumnsError] = useState('');
        const [receiveNow, setReceiveNow] = useState(false);
        const [addingExisting, setAddingExisting] = useState(false);
-       const { data, addMember, updateMember, notify, desktop } = useGym();
+       const { data, addMember, updateMember, notify, desktop, mode } = useGym();
        const readColumns = desktop?.memberTablePreferences;
        useEffect(() => {
               if (!readColumns) return;
@@ -86,7 +89,9 @@ export function MembersPage() {
               requestId.current = crypto.randomUUID();
               setError(''); setReceiveNow(false); setEditing(null); setScanning(false); setScanComplete(false);
               setForm({ ...blank, planId: plan?.id ?? '', planVersion: plan?.version ?? null,
-                     plan: plan?.name ?? 'No membership', durationMonths: plan?.durationMonths ?? 0, startsOn: today });
+                     plan: plan?.name ?? 'No membership', durationMonths: plan?.durationMonths ?? 0, startsOn: today,
+                     admissionFeeLkr: String((desktop?.snapshot?.profile.admissionMinor ?? 0) / 100),
+                     admissionDefaultMinor: desktop?.snapshot?.profile.admissionMinor ?? 0 });
               setAdding(true);
        };
        const [scanning, setScanning] = useState(false);
@@ -124,11 +129,17 @@ export function MembersPage() {
                      return;
               }
               if (!form.gender) { setError('Choose Male or Female.'); return; }
+              let admissionFeeMinor: number | undefined;
+              if (!editing && desktop) {
+                     if (!form.admissionFeeLkr.trim()) { setError('Enter an admission fee for this member.'); return; }
+                     try { admissionFeeMinor = minorUnits(Number(form.admissionFeeLkr)); }
+                     catch (error) { setError(error instanceof Error ? error.message : String(error)); return; }
+              }
               const clean = { name: form.name, gender: form.gender, phone: form.phone, email: form.email, plan: form.plan, expiry, nfcId: card, trainerId: form.trainerId || null, trainerVersion: form.trainerId ? form.trainerVersion : null };
               setBusy(true); setError("");
               try {
                      if (editing) await updateMember({ ...editing, ...clean });
-                     else { const memberId = await addMember({ ...clean, expectedAdmissionMinor: desktop?.snapshot?.profile.admissionMinor ?? 0, requestId: requestId.current, planId: form.planId || null,
+                     else { const memberId = await addMember({ ...clean, expectedAdmissionMinor: form.admissionDefaultMinor, admissionFeeMinor, requestId: requestId.current, planId: form.planId || null,
                             planVersion: form.planId ? form.planVersion : null, startsOn: form.planId ? form.startsOn : null });
                             if (desktop && receiveNow && memberId) setReceiveFor(memberId);
                      }
@@ -183,23 +194,32 @@ export function MembersPage() {
        });
 
        return (
-              <>
+              <div className="members-page">
                      {desktop && receiveFor && <DesktopPaymentsPage receiveFor={receiveFor} onClose={() => setReceiveFor(null)}/>}
                      {quickLookId && <MemberQuickLook memberId={quickLookId} onClose={() => setQuickLookId(null)} onEdit={member => { setQuickLookId(null); openEdit(member); }} onReceive={id => { setQuickLookId(null); setReceiveFor(id); }} onHistory={member => { setQuickLookId(null); setPeriodMember(member); }}/>}
                      {showColumns && <MemberColumnsDialog columns={columns} desktop={!!desktop} onClose={() => setShowColumns(false)} onApply={async selected => {
                             if (desktop) await desktop.saveMemberTablePreferences({version:1,columns:selected});
                             setColumns(selected); setColumnsError('');
                      }}/>}
+                     {mode!=='desktop' && <span className="workspace-eyebrow">YOUR COMMUNITY</span>}
                      <PageHeader
                             title="Members"
                             subtitle="Register, search and manage member records"
                             action="Add member"
                             onAction={openAdd}
                      />
-                     {desktop && !desktop.snapshot!.removalAuthorization.allowed && <p className="form-note">{desktop.snapshot!.removalAuthorization.reason}</p>}
+                     {mode!=='desktop' && <dl className="member-overview">
+                            <div><dt>Total members</dt><dd>{memberRows.length}<span>in your directory</span></dd></div>
+                            <div><dt><span className="overview-dot active"/>Active</dt><dd>{memberRows.filter(member => member.status === 'Active').length}<span>active memberships</span></dd></div>
+                            <div><dt><span className="overview-dot expiring"/>Expiring soon</dt><dd>{memberRows.filter(member => member.status === 'Expiring').length}<span>ready for renewal</span></dd></div>
+                            <div><dt><span className="overview-dot expired"/>Expired</dt><dd>{memberRows.filter(member => member.status === 'Expired').length}<span>to follow up</span></dd></div>
+                     </dl>}
+                     {desktop && mode!=='web' && !desktop.snapshot!.removalAuthorization.allowed && <p className="form-note">{desktop.snapshot!.removalAuthorization.reason}</p>}
+                     <section className="member-directory" aria-label="Member directory">
+                     {mode!=='desktop' && <div className="member-directory-heading"><div><h3>Member directory</h3><p>Find a member, review their details or receive a payment.</p></div><span className="directory-view">{showHistory ? 'Past members' : 'Current members'}</span></div>}
                      <div className="toolbar">
                             <button className="secondary" disabled={columnsLoading} onClick={() => setShowColumns(true)}>Columns</button>
-                            {desktop && administratorAccess(desktop.authStatus) && <button className="secondary" disabled={!desktop.snapshot!.removalAuthorization.allowed} onClick={() => setAddingExisting(true)}>Add existing member</button>}
+                            {desktop && mode!=='web' && administratorAccess(desktop.authStatus) && <button className="secondary" disabled={!desktop.snapshot!.removalAuthorization.allowed} onClick={() => setAddingExisting(true)}>Add existing member</button>}
                             {desktop && desktop.snapshot!.members.some(member => !member.active) && <button className="secondary" onClick={() => setShowHistory(!showHistory)}>{showHistory ? 'Show current members' : 'Show past members'}</button>}
                             <label className="search grow">
                                    <Icon name="search" size={17} />
@@ -220,9 +240,10 @@ export function MembersPage() {
                             <button className="secondary compact" onClick={() => {setQ('');setStatusFilter('');setPlanFilter('');setBalanceFilter('');setSort('name');setDirection('asc')}}>Reset filters</button>
                             <span className="filter-count" role="status">{rows.length} of {memberRows.length} members</span>
                      </div>
-                     <MemberTable rows={rows} columns={columns} snapshot={desktop?.snapshot ?? undefined} today={today} allowRemoval={administratorAccess(desktop?.authStatus)}
+                     <MemberTable rows={rows} columns={columns} snapshot={desktop?.snapshot ?? undefined} today={today} allowRemoval={mode!=='web'&&administratorAccess(desktop?.authStatus)}
                             empty={q ? 'No matching members.' : showHistory ? 'No past members.' : 'No members recorded. Add your first member.'}
                             onReceive={setReceiveFor} onQuickLook={setQuickLookId} onEdit={openEdit} onHistory={setPeriodMember} onDelete={setRemoval}/>
+                     </section>
                      {removal && <MemberRemovalDialog member={removal} onClose={() => setRemoval(null)}/>}
                      {(adding || editing) && (
                             <Modal
@@ -377,10 +398,10 @@ export function MembersPage() {
                                                                ? "Tap the card on the reader."
                                                                : "✓ Card captured"}
                                                  </small>}
-                                                 {scanning && desktop && <small className="scan-message">{reader?.message ?? 'Checking for smart-card readers…'}{reader?.readers.find(device => device.error)?.error}</small>}
+                                                 {scanning && desktop && <small className="scan-message">{mode==='web'?'Use a keyboard reader or type the card ID, then confirm the capture.':reader?.message ?? 'Checking for smart-card readers…'}{mode!=='web'&&reader?.readers.find(device => device.error)?.error}</small>}
                                           </label>
                                           {editing && !desktop && <label><span>Plan</span><select value={form.plan} onChange={event => setForm({ ...form, plan: event.target.value })}>{plans.map(plan => <option key={plan.id}>{plan.name}</option>)}</select></label>}
-                                          {desktop && !editing && <><p className="form-note">Membership: {money((plans.find(p => p.id === form.planId)?.price ?? 0))} · Admission: {money((desktop.snapshot!.profile.admissionMinor ?? 0) / 100)}</p><label><span>Payment after registration</span><select value={receiveNow ? 'receive' : 'unpaid'} onChange={event => setReceiveNow(event.target.value === 'receive')}><option value="unpaid">Save as unpaid</option><option value="receive">Save and receive payment</option></select></label></>}
+                                          {desktop && !editing && <><label><span>Admission fee for this member (LKR)</span><input required type="number" min="0" max="1000000000" step="0.01" value={form.admissionFeeLkr} onChange={event => setForm({ ...form, admissionFeeLkr: event.target.value })}/></label><p className="form-note">Default admission fee: {money(form.admissionDefaultMinor / 100)} · Membership: {money((plans.find(p => p.id === form.planId)?.price ?? 0))}</p><label><span>Payment after registration</span><select value={receiveNow ? 'receive' : 'unpaid'} onChange={event => setReceiveNow(event.target.value === 'receive')}><option value="unpaid">Save as unpaid</option><option value="receive">Save and receive payment</option></select></label></>}
                                           {error && <div className="login-error" role="alert">{error}</div>}
                                           <button
                                                  className="primary"
@@ -393,6 +414,6 @@ export function MembersPage() {
                      )}
                      {periodMember && desktop?.snapshot && <MembershipDatesModal member={periodMember} onClose={() => setPeriodMember(null)} />}
                      {addingExisting && desktop?.snapshot && <ExistingMemberDialog onClose={() => setAddingExisting(false)} />}
-              </>
+              </div>
        );
 }

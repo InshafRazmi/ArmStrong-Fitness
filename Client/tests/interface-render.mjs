@@ -35,6 +35,7 @@ try {
     assert.equal(page.Screen.name, components[index], `${page.name} maps to the intended component`)
     const markup = renderToStaticMarkup(h(GymContext.Provider, { value }, h(AppLayout, { page: page.name, setPage: unexpected, onSelect: unexpected, onLogout: unexpected }, h(DesktopScreenNotice, { page: page.name }), h(PageContent, { page: page.name, navigate: unexpected }))))
     const escapedName = page.name.replaceAll('&', '&amp;')
+    assert.ok(!markup.includes('premium-workspace'), 'native routes retain the v0.1.16 presentation')
     assert.ok(markup.includes(`<h1>${escapedName}</h1>`), `${page.name} header`)
     assert.equal((markup.match(/<nav>/g) ?? []).length, 1)
     for (const name of names) assert.ok(markup.includes(`<span>${name.replaceAll('&', '&amp;')}</span>`), `${name} navigation exists in ${page.name}`)
@@ -138,6 +139,14 @@ try {
   for (const text of ['Confirmed transactions','Transactions to review','Local history is retained','Review retained transaction','Sync gym records now']) assert.ok(businessMarkup.includes(text),text)
   assert.ok(!businessMarkup.includes('Other modules are saved locally') && !businessMarkup.includes('Last server confirmation:'))
   console.log('PASS all-module sync status and retained conflict display')
+  const retryValue = {...businessValue,desktop:{...businessValue.desktop,snapshot:{...businessValue.desktop.snapshot,businessSync:{available:true,pending:1,acknowledged:9,conflicts:[],lastError:'The sync server took too long to respond (timeout). Unconfirmed changes are retained.',retryOn:new Date(Date.now()+60000).toISOString()}}}}
+  const retryMarkup = renderToStaticMarkup(h(GymContext.Provider,{value:retryValue},h(DesktopSettingsPanel,{tab:'Server synchronization'})))
+  for (const text of ['timeout','Next automatic retry:','You can retry now.','Retry sync now']) assert.ok(retryMarkup.includes(text),text)
+  assert.ok(/<button class="primary">Retry sync now<\/button>/.test(retryMarkup),'temporary failures allow manual retry')
+  retryValue.desktop.snapshot.businessSync.serverRetryOn = new Date(Date.now()+120000).toISOString()
+  const waitingMarkup = renderToStaticMarkup(h(GymContext.Provider,{value:retryValue},h(DesktopSettingsPanel,{tab:'Server synchronization'})))
+  assert.ok(waitingMarkup.includes('The server asked us to wait') && /<button class="primary" disabled="">Waiting for server…<\/button>/.test(waitingMarkup),'server-requested waits remain visible and enforced')
+  console.log('PASS temporary sync failure, automatic retry time and server-requested wait')
   const retainedPreview = {batchId:'retained',fingerprint:'native-fingerprint',reason:'business_revision_conflict',changes:[{table:'gym_settings',id:'1',action:'Add',name:'Armstrong Fitness'},{table:'audit',id:'audit-1',action:'Add'}]}
   const recoveryDialog = renderToStaticMarkup(h(BusinessRetryDialog,{preview:{...retainedPreview,initialProfileRecovery:{allowed:true}},busy:false,error:'',onClose:unexpected,onRetry:unexpected,onRecover:unexpected}))
   assert.ok(recoveryDialog.includes('retains the original transaction and audit entries') && recoveryDialog.includes('type="checkbox"'))

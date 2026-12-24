@@ -1,5 +1,17 @@
 # Armstrong Fitness Gym Management
 
+## Website hosting
+
+`npm run build:web` produces the live-auth client in `dist-web/`, with responsive
+Dashboard and Members views. Vercel uses root `Client`, build `npm run build:web`
+and output `dist-web`. Website API/schema activation and browser acceptance are
+still pending; uploading this bundle alone does not connect live gym data. See
+[website build and hosting](docs/WEBSITE_HOSTING.md) for configuration and status.
+
+Both approved accounts can sign in directly on a fresh desktop using their own
+email/password. Production migration 14 removes the earlier Administrator-first
+setup restriction; existing roles are unchanged. See [account access](docs/ACCOUNTS.md).
+
 ## Windows installer
 
 Windows desktop installation is required; Linux support is optional. The Windows

@@ -454,9 +454,47 @@ pub(crate) fn status(conn: &Connection) -> Result<Value> {
         )
         .optional()
         .map_err(db_error)?;
+    let retry: Option<String> = conn
+        .query_row(
+            "SELECT value FROM metadata WHERE key='business_retry_on'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db_error)?;
+    let server_retry: Option<String> = conn
+        .query_row(
+            "SELECT value FROM metadata WHERE key='business_server_retry_on'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db_error)?;
     Ok(
-        json!({"acknowledged":counts.0,"pending":counts.1,"conflicts":conflicts,"recoveredInitialProfiles":recovered,"lastSuccessOn":success,"lastError":error,"available":false}),
+        json!({"acknowledged":counts.0,"pending":counts.1,"conflicts":conflicts,"recoveredInitialProfiles":recovered,"lastSuccessOn":success,"lastError":error,"retryOn":retry,"serverRetryOn":server_retry,"available":false}),
     )
+}
+// Fixed categories only: never persist provider bodies, OS errors or credentials.
+fn failure_reason(failure: &RemoteFailure) -> String {
+    use super::member_http::ExchangeError;
+    let reason = match failure {
+        RemoteFailure::ServerNotReady => "The sync server is not ready yet. Waiting for it to wake up or return a compatible health response.".into(),
+        RemoteFailure::Transport(error) => match error {
+            ExchangeError::Dns => "Cannot find the sync server (DNS). Check the internet connection.",
+            ExchangeError::Connection => "Cannot connect to the sync server.",
+            ExchangeError::Timeout => "The sync server took too long to respond (timeout).",
+            ExchangeError::Tls => "Secure connection verification failed (TLS). Check the computer clock and trusted certificates.",
+            ExchangeError::ClientUnavailable => "The system HTTPS client is unavailable. Repair the application installation.",
+            ExchangeError::ClientUnsupported => "The system HTTPS client is incompatible. Update the system HTTPS client.",
+            ExchangeError::InvalidResponse => "The sync server returned an invalid response. Check the app and server versions.",
+            ExchangeError::Unavailable => "The connection to the sync server was interrupted.",
+        }.to_string(),
+        RemoteFailure::Service { status: 429, .. } => "The sync server is limiting requests (HTTP 429). Waiting before retrying.".into(),
+        RemoteFailure::Service { status, .. } => format!("The sync server is temporarily unavailable (HTTP {status})."),
+        RemoteFailure::InvalidResponse => "The sync server returned an incompatible response. Check the app and server versions.".into(),
+        _ => "The sync request could not be confirmed.".into(),
+    };
+    format!("{reason} Unconfirmed changes are retained; synchronization retries automatically.")
 }
 fn record_failure(
     store: &mut Store,
@@ -486,10 +524,7 @@ fn record_failure(
             false,
             "Server denied access; sign in again. Local changes are retained.".into(),
         ),
-        _ => (
-            false,
-            "Business synchronization failed. Unconfirmed changes are retained.".into(),
-        ),
+        _ => (false, failure_reason(&failure)),
     };
     if let Some(id) = batch {
         tx.execute(
@@ -513,11 +548,27 @@ fn record_failure(
     let requested = match failure {
         RemoteFailure::Transient {
             retry_after_seconds,
+        }
+        | RemoteFailure::Service {
+            retry_after_seconds,
+            ..
         } => i64::from(retry_after_seconds.unwrap_or(0).min(3600)),
         _ => 0,
     };
+    tx.execute(
+        "DELETE FROM metadata WHERE key='business_server_retry_on'",
+        [],
+    )
+    .map_err(db_error)?;
+    if requested > 0 {
+        tx.execute(
+            "INSERT INTO metadata VALUES('business_server_retry_on',?1)",
+            [(now + chrono::Duration::seconds(requested)).to_rfc3339()],
+        )
+        .map_err(db_error)?;
+    }
     let retry =
-        (now + chrono::Duration::seconds((1i64 << failures).min(300).max(requested))).to_rfc3339();
+        (now + chrono::Duration::seconds((1i64 << failures).min(60).max(requested))).to_rfc3339();
     for (key, value) in [
         ("business_retry_on", retry),
         ("business_failures", failures.to_string()),
@@ -541,6 +592,15 @@ impl Store {
         now: DateTime<Utc>,
         limits: super::member_worker::Limits,
     ) -> Result<super::member_worker::Run> {
+        self.run_business_sync_with_retry(transport, now, limits, false)
+    }
+    pub(crate) fn run_business_sync_with_retry(
+        &mut self,
+        transport: &mut impl BusinessTransport,
+        now: DateTime<Utc>,
+        limits: super::member_worker::Limits,
+        retry_now: bool,
+    ) -> Result<super::member_worker::Run> {
         use super::member_worker::{authorized, Run};
         authorized(self, transport)?;
         if limits.pushes == 0 || limits.pages == 0 || limits.pushes > 1000 || limits.pages > 1000 {
@@ -549,8 +609,12 @@ impl Store {
         let retry: Option<String> = self
             .conn
             .query_row(
-                "SELECT value FROM metadata WHERE key='business_retry_on'",
-                [],
+                "SELECT value FROM metadata WHERE key=?1",
+                [if retry_now {
+                    "business_server_retry_on"
+                } else {
+                    "business_retry_on"
+                }],
                 |r| r.get(0),
             )
             .optional()
@@ -563,6 +627,16 @@ impl Store {
                 return Ok(Run::Deferred { retry_on });
             }
         }
+        // Retry delays start after the response, including a slow server wakeup.
+        let started = std::time::Instant::now();
+        let current_time =
+            || now + chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
+        // Respect backoff before waking; validate the session again after I/O.
+        if let Err(failure) = transport.prepare_business_sync() {
+            authorized(self, transport)?;
+            return record_failure(self, failure, None, current_time());
+        }
+        authorized(self, transport)?;
         let initial = {
             let tx = self
                 .conn
@@ -586,7 +660,7 @@ impl Store {
                     Ok(page) => page,
                     Err(failure) => {
                         authorized(self, transport)?;
-                        return record_failure(self, failure, None, now);
+                        return record_failure(self, failure, None, current_time());
                     }
                 };
                 authorized(self, transport)?;
@@ -598,7 +672,7 @@ impl Store {
                             code: "download_conflicts_with_local_history".into(),
                         },
                         None,
-                        now,
+                        current_time(),
                     );
                 }
                 if !more {
@@ -623,11 +697,11 @@ impl Store {
                             tx.execute("DELETE FROM business_dirty WHERE table_name='gym_settings' AND record_id='1'", []).map_err(db_error)?;
                         }
                     }
-                    tx.execute("DELETE FROM metadata WHERE key IN ('business_initial_download','business_initial_profile_received','business_last_error','business_retry_on','business_failures')", []).map_err(db_error)?;
+                    tx.execute("DELETE FROM metadata WHERE key IN ('business_initial_download','business_initial_profile_received','business_last_error','business_retry_on','business_server_retry_on','business_failures')", []).map_err(db_error)?;
                     tx.execute("INSERT INTO metadata VALUES('business_initial_download_complete','1') ON CONFLICT(key) DO NOTHING", []).map_err(db_error)?;
                     let read_only = !self.removal_session.as_ref().is_some_and(|s| s.can_write);
                     if read_only {
-                        tx.execute("INSERT INTO metadata VALUES('business_last_success',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [now.to_rfc3339()]).map_err(db_error)?;
+                        tx.execute("INSERT INTO metadata VALUES('business_last_success',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [current_time().to_rfc3339()]).map_err(db_error)?;
                     }
                     tx.commit().map_err(db_error)?;
                     return Ok(if read_only {
@@ -694,7 +768,7 @@ impl Store {
                             self,
                             RemoteFailure::InvalidResponse,
                             Some(&id),
-                            now,
+                            current_time(),
                         );
                     }
                     let tx = self
@@ -708,7 +782,7 @@ impl Store {
                 }
                 Err(failure) => {
                     authorized(self, transport)?;
-                    return record_failure(self, failure, Some(&id), now);
+                    return record_failure(self, failure, Some(&id), current_time());
                 }
             }
         }
@@ -735,7 +809,7 @@ impl Store {
                                 "download_conflicts_with_local_history".into()
                             },
                         };
-                        return record_failure(self, failure, None, now);
+                        return record_failure(self, failure, None, current_time());
                     }
                     if !more {
                         let tx = self
@@ -743,15 +817,15 @@ impl Store {
                             .transaction_with_behavior(TransactionBehavior::Immediate)
                             .map_err(db_error)?;
                         super::member_worker::subject_on(&tx, self.removal_session.as_ref())?;
-                        tx.execute("INSERT INTO metadata VALUES('business_last_success',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[now.to_rfc3339()]).map_err(db_error)?;
-                        tx.execute("DELETE FROM metadata WHERE key IN ('business_last_error','business_retry_on','business_failures')",[]).map_err(db_error)?;
+                        tx.execute("INSERT INTO metadata VALUES('business_last_success',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[current_time().to_rfc3339()]).map_err(db_error)?;
+                        tx.execute("DELETE FROM metadata WHERE key IN ('business_last_error','business_retry_on','business_server_retry_on','business_failures')",[]).map_err(db_error)?;
                         tx.commit().map_err(db_error)?;
                         return Ok(Run::Complete { pushed, pages });
                     }
                 }
                 Err(failure) => {
                     authorized(self, transport)?;
-                    return record_failure(self, failure, None, now);
+                    return record_failure(self, failure, None, current_time());
                 }
             }
         }

@@ -23,7 +23,12 @@ export function config(env = process.env) {
   const port = Number(env.PORT || 3000);
   if (env.AUTOMATIC_DEVICE_ENROLLMENT !== undefined && !['true','false'].includes(env.AUTOMATIC_DEVICE_ENROLLMENT)) throw new ServerConfigurationError('AUTOMATIC_DEVICE_ENROLLMENT must be true or false');
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new ServerConfigurationError('Invalid PORT');
-  return { databaseUrl: env.DATABASE_URL!, supabaseUrl: supabase.origin, publishableKey, apiOrigin, automaticEnrollment: env.AUTOMATIC_DEVICE_ENROLLMENT === 'true', host: env.HOST || '127.0.0.1', port };
+  const webOrigins=(env.WEB_ALLOWED_ORIGINS??'').split(',').map(v=>v.trim()).filter(Boolean);
+  for(const origin of webOrigins) {
+    let url:URL;try{url=new URL(origin);}catch{throw new ServerConfigurationError('WEB_ALLOWED_ORIGINS requires exact website origins');}
+    if(url.origin!==origin||url.username||url.password||(url.protocol!=='https:'&&!(url.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(url.hostname))))throw new ServerConfigurationError('WEB_ALLOWED_ORIGINS requires HTTPS origins or local development origins');
+  }
+  return { databaseUrl: env.DATABASE_URL!, supabaseUrl: supabase.origin, publishableKey, apiOrigin, webOrigins, automaticEnrollment: env.AUTOMATIC_DEVICE_ENROLLMENT === 'true', host: env.HOST || '127.0.0.1', port };
 }
 
 // API startup has an additional guard. Administrative registration/probes use

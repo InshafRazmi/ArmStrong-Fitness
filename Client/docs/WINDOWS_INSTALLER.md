@@ -1,43 +1,51 @@
 # Windows desktop delivery
 
-## Windows 0.1.20 NFC corrections — 2026-10-18
-
-The owner authorizes building and publishing the update. This isolated release
-starts from v0.1.18 and includes the two-minute member/staff NFC guard, the
-**NFC already tapped** notice, and schema-13 deleted-member card reuse. Current
-and archived profiles retain unique cards; permanent deletions release them.
-All historical rows and frozen synchronization envelopes stay unchanged.
-
-The matching server validator ignores permanently deleted profiles when
-reserving an NFC number. Deploy this tag's API code and upgrade all sharing
-desktops before reuse. No PostgreSQL migration is needed. Older desktop
-versions cannot open schema-13 storage. Render deployment is tracked separately
-from the signed Windows release. Unfinished website changes are excluded.
-
-Verify native migration/history/backup/retry/conflict and synchronization tests,
-server contracts, interface checks and the exact signed Windows installer before
-publishing latest. Windows hardware/runtime acceptance remains separate.
-
 Windows is the required release platform. Linux is optional for development and
-later distribution. The target user flow is install, open, sign in with an
-approved Administrator or Standard account and work with the same gym data. New computers need
+later distribution. The target user flow is install, open, sign in with the one
+Administrator account and work with the same gym data. New computers need
 internet for first sign-in and initial data download. Network outages must retain
 local changes for real synchronization after reconnect.
 
-## Windows v0.1.18 release preparation
+## Published Windows 0.1.20 — 2026-10-18
 
-This release retains the v0.1.16 black/amber desktop interface and existing
-app-wide NFC attendance. Production migration 14 allows either approved account
-to sign in directly on a fresh device with its own password; no Administrator
-sign-in is required before Standard use. Initial sign-in/download needs internet.
-Account permissions, schema-12 data and immutable history are preserved. The
-unfinished website changes are excluded. See [account access](ACCOUNTS.md).
+Download the signed updater installer from
+[v0.1.20](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.20)
+while signed into a GitHub account with repository access. It includes both the
+two-minute NFC repeat-tap guard and deleted-member NFC card reuse. Close
+ArmStrong before installing and upgrade every sharing desktop before reusing a
+deleted member's card. The schema-13 upgrade preserves records and pending sync;
+older desktop versions cannot open the upgraded database.
 
-Windows checks, installer/updater verification and publication are pending for
-v0.1.18. Published v0.1.17 and earlier immutable releases remain unchanged.
-Historical packaging milestones follow.
+The live API reports `memberCardReuseVersion: 1`. No new PostgreSQL migration is
+required. Windows CI and independent installer/payload/updater checks pass, and
+all ten published asset sizes/digests match. Build identity, checksums,
+verification reports and matching API source are attached. No Authenticode
+publisher certificate is configured; physical Windows/hardware acceptance is
+separate. Anonymous update checks cannot access this private repository.
 
-## Previous packaging milestone
+Local verified installer:
+`../dist-windows/v0.1.20/ArmStrong.Fitness_0.1.20_x64-setup.exe`
+(226,038,257 bytes). SHA-256:
+`da5333b65db4f007ceaf21506331a03482552fa1a964e90c48dc129e218e9941`.
+
+## Local Windows 0.1.19 delivery — 2026-10-18
+
+The NFC guard installer is available locally at
+`../dist-windows/v0.1.19/ArmStrong-Fitness_0.1.19_x64-setup.exe`
+(226,086,724 bytes). It adds a two-minute guard after member/staff NFC check-in
+and check-out; repeated taps show **NFC already tapped** without another event
+or extending the timer. Saved timestamps preserve the guard across restarts and
+midnight. The source is v0.1.18 plus the scoped NFC fix and matching 0.1.19 versions.
+
+The folder contains `SHA256SUMS`, `VERIFICATION.json`, `BUILD-INFO.txt`, the source
+manifest/patch and build scripts. Release-source NFC/interface checks, optimized
+Windows compilation, NSIS integrity, exact payload, version/architecture, native
+NFC/static runtime, packaged Auth, offline WebView2 and report-font license checks
+pass. This Linux cross-build is for manual installation; no Authenticode or
+updater signature is supplied. Windows installation/sign-in and physical reader
+acceptance remain separate. No publication or Git push is included.
+
+## Earlier packaging milestone
 
 Version 0.1.15 is published as the latest verified Windows release. NFC attendance
 works on Dashboard and every page while signed in with attendance access; the
@@ -115,8 +123,7 @@ business/authorization and interface checks. Pull requests and manual runs uploa
 the setup executable as `ArmStrong-Fitness-Windows-x64` for seven days. Pushing
 a `v*` tag builds and uploads the signed updater installer and `latest.json`
 to a draft GitHub Release using the configured signing secret. Verify the
-installer and manifest before publishing it as latest. Release builds verify and run the official prebuilt npm Tauri CLI 2.12.1;
-acceptance-only builds retain the pinned Cargo CLI. The workflow requests
+installer and manifest before publishing it as latest. The workflow requests
 repository contents write permission for publishing and uses pinned action
 commits. It does not deploy the API. Windows installation/runtime acceptance
 remains required after the build.

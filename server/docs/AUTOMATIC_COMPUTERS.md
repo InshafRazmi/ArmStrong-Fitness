@@ -1,13 +1,11 @@
 # Account-authorized computers
 
-Current production policy: migration 14 permits either approved Administrator or
-Standard account to register a fresh desktop with its own email/password, without
-an Administrator signing in first. It preserves the existing revoked/read-only
-device restrictions, possession proofs, reset recovery and all account roles.
-Initial native synchronization still precedes Standard saves. The migration was
-verified with rolled-back fresh-device probes for both actual approved accounts.
-No password or existing business/device/account row was changed. Historical
-rollout details below describe the earlier policy.
+Current policy (2026-10-16): production migration 14 lets both approved
+Administrator and Standard accounts register a fresh desktop with their own
+email/password, without a previous Administrator sign-in. It preserves existing
+read-only/revoked-device restrictions, possession proofs and reset recovery.
+Initial synchronization still precedes Standard business writes. See
+[account access](../../Client/docs/ACCOUNTS.md). Historical rollout details follow.
 
 The owner selected `armstrong@gmail.com`, gym **ArmStrong Fitness**, display name
 **ArmStrong**. The confirmed, unbanned account has been linked to that gym in the

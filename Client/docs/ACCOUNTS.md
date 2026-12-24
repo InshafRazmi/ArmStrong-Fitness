@@ -72,25 +72,18 @@ owner-only SQL function cannot be executed by public/Auth/API runtime roles.
 Reapproval/reactivation is explicit; unapproved or inactive registrations stay
 locked. The owner account cannot be registered as Standard through this command.
 
-Both approved accounts can sign in directly on a fresh computer with their own
-email/password. Production migration 14 removes the Administrator-first setup
-requirement. First sign-in needs internet, and initial synchronization downloads
-the existing gym records before Standard users save changes. Standard sign-in
-cannot reactivate an existing revoked device, change its possession proof or
-enable an existing read-only device. Card UIDs never grant app access.
+Both approved accounts can sign in on a fresh computer with their own email and
+password. Production migration 14 is activated. No prior Administrator sign-in is
+required. First sign-in needs internet, and a new native installation downloads
+the existing gym history before Standard users save changes. Standard sign-in
+cannot reactivate a revoked computer, enable an existing read-only computer or
+replace another computer's possession proof. Card UIDs never grant app access.
+
+The hosted website also accepts either approved account on a fresh browser or
+device. Its first approved sign-in initializes the server-owned web writer;
+the browser receives no desktop device proof. Website access needs internet.
 
 ## Deployment
-
-Production migration **14**,
-`20261016150103_approved_accounts_new_computers.sql`, is applied. Fresh-device
-SQL checks passed for both actual approved identities, with test device rows
-rolled back and existing account/device/business data unchanged. Passwords and
-roles are unchanged. Use a Standard-capable desktop app (v0.1.16 or later).
-The Windows v0.1.18 source retains the original black/amber UI; unfinished
-website changes are excluded. Actual destination password sign-in and hardware
-acceptance remain separate from SQL and automated build verification.
-
-Historical Standard-account rollout details follow.
 
 The source change requires server migration **12**,
 `20261016100913_restricted_application_accounts.sql`, and the updated API.
@@ -109,9 +102,17 @@ Administrator sign-in remains compatible during rollout. Build/install the new
 Windows version after the coordinated server update; published **v0.1.15** still
 has its original Administrator-only desktop login.
 
+Migration **14**, `20261016150103_approved_accounts_new_computers.sql`, removes
+the earlier requirement for an Administrator to enroll a Standard user's fresh
+computer first. It preserves existing roles, revocations and financial history.
+The hosted website additionally requires migration 13 and the website API/origin
+configuration. Migration 14 is committed and both actual approved identities passed rollback-only
+fresh-device SQL enrollment checks in production. No test registrations remain.
+Website migration 13 and the website API are still pending deployment.
+
 Verify the deployed `/v2/health` includes `accountPolicyVersion: 1` and
-`businessSchemaVersion: 12`. Then sign in directly on separate fresh profiles with
-each approved account and complete synchronization. Test member creation,
+`businessSchemaVersion: 12`. Test first sign-in on separate fresh profiles using
+each approved account directly, then synchronize. Test member creation,
 a partial collection and receipt, renewal, attendance, and denied private
 screens/commands. Existing actor-owned pending transactions must synchronize
 under their original account before switching where possible.
