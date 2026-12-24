@@ -92,7 +92,7 @@ try {
     const markup = renderToStaticMarkup(h(GymContext.Provider, { value }, h(DesktopSettingsPanel, { tab })))
     assert.ok(!markup.includes('>Ready<') && !markup.includes('>Active<'), tab+' no fake capability labels')
     if (tab === 'Gym profile') {
-      for (const field of ['Gym name','Location','Phone','Email','Admission fee (LKR)','Stored gym','gym@example.test']) assert.ok(markup.includes(field), field+' from native profile')
+      for (const field of ['Gym name','Location','Phone','Email','Default admission fee (LKR)','Stored gym','gym@example.test']) assert.ok(markup.includes(field), field+' from native profile')
       assert.ok(markup.includes('Save changes') && !markup.includes('disabled=""'))
     } else if (tab === 'Backup & restore') {
       assert.ok(markup.includes('type="file"') && markup.includes('.armstrong-backup.json') && !markup.includes('disabled=""'))
