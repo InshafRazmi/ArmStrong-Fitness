@@ -134,10 +134,10 @@ jobs:
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: ArmStrong Fitness ${{ inputs.release_tag || github.ref_name }}
           releaseBody: |
-            Adds a two-minute guard after member/staff NFC check-in or check-out. Earlier taps show NFC already tapped; ignored taps never extend the timer or create another attendance event. Manual attendance remains available.
-            Allows a deleted member's NFC card to be assigned to another member, including cards blocked by earlier deletions. Attendance, payments, receipts, audit and card history stay with the original member.
-            Upgrades native SQLite to schema 13 while preserving records and pending synchronization requests. Deploy this tag's matching API source, then upgrade every gym desktop before reusing deleted-member cards. Older desktops cannot open schema-13 storage. No PostgreSQL migration is required for card reuse.
-            Retains the v0.1.16 black/amber desktop interface, app-wide NFC attendance and direct fresh-device sign-in for both approved accounts. Unfinished website work is excluded.
+            Adds dashboard Today’s Profit and Cash in Hand totals from recorded payments, sales, expenses and reversals.
+            Lets staff set an admission fee for each new member. The Gym Profile default is editable and prefilled during registration.
+            Includes the hosted web client and API routes. Hosted access requires the matching server deployment and database migrations; desktop gym data remains local and synchronized through the existing native API.
+            Preserves membership, receipt and audit history. Hosted access requires the matching server deployment and hosted-web database migration.
             Automated Windows checks do not replace physical Windows/card-reader acceptance. Downloads require repository access while this repository is private; anonymous in-app updates remain unavailable.
           releaseDraft: true
           prerelease: false

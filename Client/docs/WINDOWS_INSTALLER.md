@@ -6,27 +6,17 @@ Administrator account and work with the same gym data. New computers need
 internet for first sign-in and initial data download. Network outages must retain
 local changes for real synchronization after reconnect.
 
-## Published Windows 0.1.20 — 2026-10-18
+## Windows 0.1.21 release
 
-Download the signed updater installer from
-[v0.1.20](https://github.com/InshafRazmi/ArmStrong-Fitness/releases/tag/v0.1.20)
-while signed into a GitHub account with repository access. It includes both the
-two-minute NFC repeat-tap guard and deleted-member NFC card reuse. Close
-ArmStrong before installing and upgrade every sharing desktop before reusing a
-deleted member's card. The schema-13 upgrade preserves records and pending sync;
-older desktop versions cannot open the upgraded database.
+Includes Today’s Profit and Cash in Hand dashboard figures, per-member admission
+fee control during registration, and an editable Gym Profile default. It also
+includes the hosted web client and API routes. Hosted web access needs the
+matching server deployment and database migrations; native desktop data stays
+local and synchronizes through the existing API.
 
-The live API reports `memberCardReuseVersion: 1`. No new PostgreSQL migration is
-required. Windows CI and independent installer/payload/updater checks pass, and
-all ten published asset sizes/digests match. Build identity, checksums,
-verification reports and matching API source are attached. No Authenticode
-publisher certificate is configured; physical Windows/hardware acceptance is
-separate. Anonymous update checks cannot access this private repository.
-
-Local verified installer:
-`../dist-windows/v0.1.20/ArmStrong.Fitness_0.1.20_x64-setup.exe`
-(226,038,257 bytes). SHA-256:
-`da5333b65db4f007ceaf21506331a03482552fa1a964e90c48dc129e218e9941`.
+The release is built by the Windows GitHub Actions workflow. Repository access
+is required to download it while this repository is private. Physical
+Windows/card-reader acceptance and hosted server deployment are separate steps.
 
 ## Local Windows 0.1.19 delivery — 2026-10-18
 
